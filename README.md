@@ -26,3 +26,19 @@ dotnet run --project src/Spinaprize.Web
 ```bash
 dotnet test
 ```
+
+## AI agent setup
+
+This repo includes `AGENTS.md`, GitHub Copilot instructions, and VS Code plugin marketplace settings for the relevant [`dotnet/skills`](https://github.com/dotnet/skills) plugins.
+
+For Copilot CLI or Claude Code, install the recommended .NET agent skills with:
+
+```text
+/plugin marketplace add dotnet/skills
+/plugin install dotnet@dotnet-agent-skills
+/plugin install dotnet-msbuild@dotnet-agent-skills
+/plugin install dotnet-nuget@dotnet-agent-skills
+/plugin install dotnet-test@dotnet-agent-skills
+/plugin install dotnet-aspnetcore@dotnet-agent-skills
+/plugin install dotnet-blazor@dotnet-agent-skills
+```
