@@ -1,0 +1,179 @@
+.skip-link {
+    background: #ffffff;
+    border: 3px solid #ffd700;
+    border-radius: 0 0 1rem 0;
+    color: #180733;
+    font-weight: 800;
+    left: 0;
+    padding: 0.8rem 1rem;
+    position: fixed;
+    top: -5rem;
+    z-index: 1001;
+}
+
+.skip-link:focus {
+    top: 0;
+}
+
+.app-shell {
+    min-height: 100vh;
+}
+
+.site-header {
+    background:
+        radial-gradient(circle at 12% 15%, rgba(255, 255, 255, 0.28), transparent 18rem),
+        linear-gradient(115deg, #2b0b5f 0%, #512bd4 52%, #8b5cf6 100%);
+    box-shadow: 0 1rem 3rem rgba(24, 7, 51, 0.22);
+    color: #ffffff;
+    padding: 0.8rem clamp(1rem, 3vw, 3rem);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.site-header.presentation-header {
+    padding-bottom: 0.55rem;
+    padding-top: 0.55rem;
+}
+
+.site-header.presentation-header .brand-row {
+    align-items: center;
+}
+
+.site-header.presentation-header .product-brand img,
+.site-header.presentation-header .product-brand .brand-mark {
+    height: 3rem;
+    width: 3rem;
+}
+
+.site-header.presentation-header .presentation-pill {
+    margin-top: 0.45rem;
+    padding: 0.35rem 0.75rem;
+}
+
+.brand-row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.5rem;
+    justify-content: space-between;
+}
+
+.product-brand {
+    align-items: center;
+    color: #ffffff;
+    display: inline-flex;
+    font-size: clamp(1.25rem, 1.8vw, 1.8rem);
+    gap: 0.75rem;
+    text-decoration: none;
+}
+
+.product-brand:hover {
+    color: #ffffff;
+}
+
+.product-brand img,
+.product-brand .brand-mark {
+    align-items: center;
+    background: #ffffff;
+    border: 4px solid rgba(255, 255, 255, 0.5);
+    border-radius: 1rem;
+    display: inline-flex;
+    height: 3.5rem;
+    justify-content: center;
+    object-fit: contain;
+    padding: 0.25rem;
+    width: 3.5rem;
+}
+
+.product-brand .brand-mark {
+    background:
+        radial-gradient(circle at 30% 18%, rgba(255, 255, 255, 0.45), transparent 1.4rem),
+        linear-gradient(135deg, #8b5cf6 0%, #512bd4 55%, #32105f 100%);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+        0 0.8rem 1.4rem rgba(24, 7, 51, 0.22);
+    overflow: hidden;
+    padding: 0;
+    transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.product-brand .brand-mark svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+}
+
+.product-brand:hover .brand-mark {
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+        0 1rem 1.7rem rgba(24, 7, 51, 0.28);
+    transform: translateY(-1px) rotate(-2deg);
+}
+
+.event-branding {
+    display: grid;
+    gap: 0.15rem;
+    max-width: 42rem;
+    text-align: right;
+}
+
+.event-branding span {
+    font-size: clamp(1.05rem, 1.7vw, 1.45rem);
+    font-weight: 800;
+}
+
+.event-branding small {
+    color: #f4ecff;
+    font-size: 0.95rem;
+    font-weight: 650;
+}
+
+.presentation-pill {
+    background: rgba(255, 255, 255, 0.18);
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    display: inline-flex;
+    font-weight: 800;
+    margin-top: 0.8rem;
+    padding: 0.45rem 0.85rem;
+}
+
+main {
+    background: linear-gradient(180deg, #f8f4ff 0%, #ffffff 55%);
+    min-height: calc(100vh - 7rem);
+}
+
+.content {
+    margin: 0 auto;
+    max-width: 1180px;
+    padding: clamp(1rem, 2.5vw, 2.4rem);
+}
+
+@media (max-width: 720px) {
+    .brand-row,
+    .event-branding {
+        text-align: left;
+    }
+}
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+        top: 0.5rem;
+    }

@@ -1,0 +1,88 @@
+﻿@inherits LayoutComponentBase
+@inject SpinaprizeEventService Events
+@inject ManagerAccessState ManagerAccess
+@inject NavigationManager Navigation
+
+@{
+    var activeEvent = Events.GetEvent();
+    var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri).Split(['?', '#'])[0].TrimEnd('/');
+    var isPresentationPage = ManagerAccess.HasManagerAccess(Events)
+        && (string.Equals(relativePath, "manager/wheel", StringComparison.OrdinalIgnoreCase)
+            || relativePath.StartsWith("manager/winner/", StringComparison.OrdinalIgnoreCase));
+}
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<div class="app-shell">
+    <header class="site-header @(isPresentationPage ? "presentation-header" : null)">
+        <div class="brand-row">
+            <a class="product-brand" href="">
+                @if (activeEvent?.LogoDataUrl is not null)
+                {
+                    <img src="@activeEvent.LogoDataUrl" alt="@activeEvent.Name logo" />
+                }
+                else
+                {
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" focusable="false">
+                            <defs>
+                                <linearGradient id="spinaprize-mark-bg" x1="10" y1="8" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#8b5cf6" />
+                                    <stop offset="0.52" stop-color="#512bd4" />
+                                    <stop offset="1" stop-color="#32105f" />
+                                </linearGradient>
+                            </defs>
+                            <rect x="3" y="3" width="58" height="58" rx="18" fill="url(#spinaprize-mark-bg)" />
+                            <path d="M32 6 39 20H25L32 6Z" fill="#ffd700" stroke="#ffffff" stroke-linejoin="round" stroke-width="3" />
+                            <circle cx="32" cy="34" r="21" fill="#ffffff" />
+                            <path d="M32 13a21 21 0 0 1 21 21H32V13Z" fill="#ffd700" />
+                            <path d="M53 34a21 21 0 0 1-21 21V34h21Z" fill="#8b5cf6" />
+                            <path d="M32 55a21 21 0 0 1-21-21h21v21Z" fill="#32105f" />
+                            <path d="M11 34a21 21 0 0 1 21-21v21H11Z" fill="#512bd4" />
+                            <circle cx="32" cy="34" r="8.5" fill="#ffffff" />
+                            <circle cx="32" cy="34" r="4" fill="#512bd4" />
+                            <path d="M49 10h3v3h-3zM53 14h3v3h-3zM45 14h3v3h-3z" fill="#ffffff" opacity="0.85" />
+                        </svg>
+                    </span>
+                }
+                <strong>Spinaprize</strong>
+            </a>
+
+            @if (activeEvent is not null)
+            {
+                <div class="event-branding" aria-label="Active meetup">
+                    <span>@activeEvent.Name</span>
+                    <small>@activeEvent.Date.ToString("D") · @activeEvent.Location</small>
+                </div>
+            }
+            else
+            {
+                <div class="event-branding" aria-label="No active meetup">
+                    <span>Meetup giveaway draws</span>
+                    <small>Make every giveaway a moment.</small>
+                </div>
+            }
+        </div>
+
+        @if (isPresentationPage)
+        {
+            <span class="presentation-pill">Presentation mode</span>
+        }
+        else
+        {
+            <NavMenu />
+        }
+    </header>
+
+    <main id="main-content" tabindex="-1">
+        <article class="content">
+            @Body
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

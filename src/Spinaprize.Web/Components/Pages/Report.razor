@@ -1,0 +1,150 @@
+@page "/manager/report"
+@rendermode InteractiveServer
+@inject SpinaprizeEventService Events
+@inject NavigationManager Navigation
+@inject ManagerAccessState ManagerAccess
+
+<PageTitle>Manager report · Spinaprize</PageTitle>
+
+@if (meetupEvent is null)
+{
+    <div class="alert alert-warning" role="alert">There is no active meetup draw.</div>
+}
+else if (!HasManagerAccess)
+{
+    <div class="panel">
+        <p class="eyebrow">Manager access</p>
+        <h1 class="page-title">Organizer link required.</h1>
+        <p class="lead">Use the private manager link created with the meetup draw to view winner details.</p>
+    </div>
+}
+else
+{
+    <p class="eyebrow">Manager only</p>
+    <h1 class="page-title">Winners report.</h1>
+    <p class="lead">Names and email addresses are shown here for the meetup manager only.</p>
+
+    <section class="panel">
+        @if (meetupEvent.Winners.Count == 0)
+        {
+            <div class="alert alert-info" role="status">No winners have been drawn yet.</div>
+        }
+        else
+        {
+            <div class="button-row mb-3">
+                <a class="btn btn-secondary" href="@WinnersCsvDataUrl" download="@CsvFileName">Download winners CSV</a>
+            </div>
+            <div class="table-responsive">
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Winner</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Prize</th>
+                            <th scope="col">Sponsor</th>
+                            <th scope="col">Drawn</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var draw in meetupEvent.Winners)
+                        {
+                            <tr>
+                                <td>@draw.Attendee.Name</td>
+                                <td><a href="@($"mailto:{draw.Attendee.EmailAddress}")">@draw.Attendee.EmailAddress</a></td>
+                                <td>@draw.Prize.Name</td>
+                                <td>@draw.Prize.SponsorName</td>
+                                <td>@draw.DrawnAt.ToLocalTime().ToString("g")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="button-row mt-4">
+            <a class="btn btn-primary" href="manager/wheel">Back to wheel</a>
+            <button class="btn btn-danger" type="button" @onclick="RequestClose">Close event and delete data</button>
+        </div>
+
+        @if (closeRequested)
+        {
+            <section class="close-confirmation mt-4" role="alert">
+                <h2>Confirm event close</h2>
+                <p>
+                    Closing deletes all active event data from this app, including attendees and winner records.
+                    Download the CSV first if you need winner details after the event.
+                </p>
+                <div class="form-check">
+                    <input id="confirm-delete" class="form-check-input" type="checkbox" @bind="deleteConfirmed" />
+                    <label class="form-check-label" for="confirm-delete">I understand this deletes the active event data.</label>
+                </div>
+                <button class="btn btn-danger mt-3" type="button" @onclick="CloseEvent" disabled="@(!deleteConfirmed)">
+                    Permanently close and delete
+                </button>
+            </section>
+        }
+    </section>
+}
+
+@code {
+    private MeetupEvent? meetupEvent;
+    private bool closeRequested;
+    private bool deleteConfirmed;
+    private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
+    private string CsvFileName => $"{SanitizeFilePart(meetupEvent?.Name ?? "spinaprize")}-winners.csv";
+    private string WinnersCsvDataUrl => $"data:text/csv;charset=utf-8,{Uri.EscapeDataString(BuildWinnersCsv())}";
+
+    protected override void OnParametersSet()
+    {
+        meetupEvent = Events.GetEvent();
+    }
+
+    private void RequestClose()
+    {
+        closeRequested = true;
+    }
+
+    private void CloseEvent()
+    {
+        if (!deleteConfirmed)
+        {
+            return;
+        }
+
+        Events.CloseEvent();
+        Navigation.NavigateTo("");
+    }
+
+    private string BuildWinnersCsv()
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("Winner,Email,Prize,Sponsor,Drawn");
+
+        if (meetupEvent is null)
+        {
+            return builder.ToString();
+        }
+
+        foreach (var draw in meetupEvent.Winners)
+        {
+            builder
+                .Append(Csv(draw.Attendee.Name)).Append(',')
+                .Append(Csv(draw.Attendee.EmailAddress)).Append(',')
+                .Append(Csv(draw.Prize.Name)).Append(',')
+                .Append(Csv(draw.Prize.SponsorName)).Append(',')
+                .Append(Csv(draw.DrawnAt.ToLocalTime().ToString("O")))
+                .AppendLine();
+        }
+
+        return builder.ToString();
+    }
+
+    private static string Csv(string value) =>
+        $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
+
+    private static string SanitizeFilePart(string value)
+    {
+        var invalidCharacters = Path.GetInvalidFileNameChars();
+        return string.Concat(value.Select(character => invalidCharacters.Contains(character) ? '-' : character)).Trim();
+    }
+}

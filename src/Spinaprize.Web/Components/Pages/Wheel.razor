@@ -1,0 +1,331 @@
+@page "/manager/wheel"
+@rendermode InteractiveServer
+@inject SpinaprizeEventService Events
+@inject NavigationManager Navigation
+@inject ManagerAccessState ManagerAccess
+
+<PageTitle>Draw wheel · Spinaprize</PageTitle>
+
+@if (meetupEvent is null)
+{
+    <div class="alert alert-warning" role="alert">Create a meetup draw before opening the wheel.</div>
+}
+else if (!HasManagerAccess)
+{
+    <div class="panel">
+        <p class="eyebrow">Manager access</p>
+        <h1 class="page-title">Organizer link required.</h1>
+        <p class="lead">Use the private manager link created with the meetup draw to run the wheel.</p>
+    </div>
+}
+else if (meetupEvent.Prizes.Count == 0)
+{
+    <div class="panel">
+        <h1 class="page-title">Add a prize first.</h1>
+        <p class="lead">The wheel needs at least one prize before it can draw a winner.</p>
+        <a class="btn btn-primary" href="manager/prizes">Add prizes</a>
+    </div>
+}
+else if (meetupEvent.Attendees.Count == 0)
+{
+    <div class="panel">
+        <h1 class="page-title">Waiting for attendees.</h1>
+        <p class="lead">Share the QR code or manual code so attendees can enter.</p>
+        <a class="btn btn-primary" href="manager/share">Show QR code</a>
+    </div>
+}
+else if (meetupEvent.NextPrize is null)
+{
+    <div class="winner-card">
+        <p class="eyebrow">All prizes drawn</p>
+        <h1 class="page-title">That is a wrap!</h1>
+        <p class="lead">Every configured prize has a winner.</p>
+        <a class="btn btn-primary" href="manager/report">View manager report</a>
+    </div>
+}
+else
+{
+    <section class="draw-heading">
+        <div>
+            <p class="eyebrow">Live draw</p>
+            <h1 class="page-title">Spin the wheel.</h1>
+        </div>
+        <p class="lead">@WheelDisplayDescription</p>
+    </section>
+
+    <div class="draw-stage">
+        <section class="panel">
+            <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" style="@WheelStyle" aria-label="@WheelAriaLabel">
+                <span class="wheel-pointer" aria-hidden="true"></span>
+                @foreach (var segment in WheelSegments)
+                {
+                    <span class="wheel-name @(segment.Attendee.Id == selectedAttendeeId ? "selected" : null)" style="@segment.Style" title="@segment.DisplayName" aria-label="@segment.DisplayName">
+                        <span class="wheel-name-text">@segment.WheelLabel</span>
+                    </span>
+                }
+                <span class="wheel-label">@(isSpinning ? "Good luck!" : "SPIN")</span>
+            </div>
+            <p class="visually-hidden" aria-live="polite">@SpinStatus</p>
+        </section>
+
+        <aside class="panel">
+            <h2>Next prize</h2>
+            <article class="prize-card">
+                @if (meetupEvent.NextPrize.SponsorLogoDataUrl is not null)
+                {
+                    <img class="sponsor-logo" src="@meetupEvent.NextPrize.SponsorLogoDataUrl" alt="@meetupEvent.NextPrize.SponsorName logo" />
+                }
+                <strong>@meetupEvent.NextPrize.Name</strong>
+                <span>Sponsored by @meetupEvent.NextPrize.SponsorName</span>
+                @if (!string.IsNullOrWhiteSpace(meetupEvent.NextPrize.SponsorWebsiteUrl))
+                {
+                    <a href="@meetupEvent.NextPrize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@meetupEvent.NextPrize.SponsorWebsiteUrl</a>
+                }
+            </article>
+
+            <section class="display-settings">
+                <h2 id="wheel-display-heading">Names on wheel</h2>
+                <div class="name-display-toggle" role="group" aria-labelledby="wheel-display-heading">
+                    @foreach (var mode in NameDisplayModes)
+                    {
+                        <button class="@(mode == meetupEvent.WheelNameDisplayMode ? "active" : null)" type="button" @onclick="() => SetWheelNameDisplayMode(mode)">
+                            @DisplayModeLabel(mode)
+                        </button>
+                    }
+                </div>
+                <p>@DisplayModeHint</p>
+            </section>
+
+            <h2 class="mt-4">@WheelKeyHeading</h2>
+            <ul class="wheel-key wheel-key-@DisplayModeCssClass" aria-label="@WheelKeyAriaLabel">
+                @foreach (var attendee in meetupEvent.EligibleAttendees)
+                {
+                    <li>@attendee.GetWheelDisplayName(meetupEvent.WheelNameDisplayMode)</li>
+                }
+            </ul>
+
+            @if (spinError is not null)
+            {
+                <div class="alert alert-warning" role="alert">@spinError</div>
+            }
+
+            <button class="btn btn-primary" type="button" @onclick="SpinAsync" disabled="@isSpinning">
+                @(isSpinning ? "Spinning..." : "Start the spin")
+            </button>
+        </aside>
+    </div>
+}
+
+@code {
+    private static readonly string[] SegmentColors =
+    [
+        "#512BD4",
+        "#0F6CBD",
+        "#008272",
+        "#FFB900",
+        "#C239B3",
+        "#D83B01",
+        "#8764B8",
+        "#107C10"
+    ];
+
+    private MeetupEvent? meetupEvent;
+    private bool isSpinning;
+    private string? spinError;
+    private Guid? selectedAttendeeId;
+    private double spinRotationDeg;
+    private string SpinStatus => isSpinning
+        ? $"The wheel is spinning and will stop on the drawn attendee {DisplayModeNoun}."
+        : "The wheel is ready to spin.";
+    private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
+    private static readonly WheelNameDisplayMode[] NameDisplayModes = Enum.GetValues<WheelNameDisplayMode>();
+    private string DisplayModeCssClass => meetupEvent?.WheelNameDisplayMode.ToString().ToLowerInvariant() ?? "initials";
+    private string DisplayModeNoun => meetupEvent?.WheelNameDisplayMode switch
+    {
+        WheelNameDisplayMode.FirstName => "first name",
+        WheelNameDisplayMode.FullName => "full name",
+        _ => "initials"
+    };
+    private string WheelAriaLabel => $"Prize wheel showing attendee {DisplayModeNoun}.";
+    private string WheelKeyHeading => meetupEvent?.WheelNameDisplayMode switch
+    {
+        WheelNameDisplayMode.FirstName => "Entered first names",
+        WheelNameDisplayMode.FullName => "Entered full names",
+        _ => "Entered initials"
+    };
+    private string WheelKeyAriaLabel => $"Attendee {DisplayModeNoun} in this draw";
+    private string WheelDisplayDescription => meetupEvent?.WheelNameDisplayMode switch
+    {
+        WheelNameDisplayMode.FirstName => "First names bring more energy while still keeping emails private.",
+        WheelNameDisplayMode.FullName => "Full names make the live draw personal. Use when your attendees are comfortable being shown.",
+        _ => "Initials keep the live draw privacy-friendly. Full winner details stay private until the reveal."
+    };
+    private string DisplayModeHint => meetupEvent?.WheelNameDisplayMode switch
+    {
+        WheelNameDisplayMode.FirstName => "Friendly and readable for most meetups.",
+        WheelNameDisplayMode.FullName => "Best for smaller groups or events where attendees expect public recognition.",
+        _ => "Best for privacy-sensitive draws and larger rooms."
+    };
+
+    private IReadOnlyList<WheelSegment> WheelSegments
+    {
+        get
+        {
+            if (meetupEvent is null)
+            {
+                return [];
+            }
+
+            var displayMode = meetupEvent.WheelNameDisplayMode;
+            var attendees = meetupEvent.EligibleAttendees;
+
+            return attendees.Select((attendee, index) =>
+            {
+                var displayName = attendee.GetWheelDisplayName(displayMode);
+                var wheelLabel = WheelLabelText(displayName, displayMode);
+
+                return new WheelSegment(
+                    attendee,
+                    displayName,
+                    wheelLabel,
+                    LabelStyle(index, attendees.Count, displayMode, wheelLabel));
+            }).ToArray();
+        }
+    }
+
+    private string WheelStyle
+    {
+        get
+        {
+            if (meetupEvent?.EligibleAttendees.Count is not > 0)
+            {
+                return string.Empty;
+            }
+
+            var segmentSize = 360d / meetupEvent.EligibleAttendees.Count;
+            var segments = meetupEvent.EligibleAttendees.Select((_, index) =>
+            {
+                var start = (index * segmentSize).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                var end = ((index + 1) * segmentSize).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                return $"{SegmentColors[index % SegmentColors.Length]} {start}deg {end}deg";
+            });
+
+            return $"background: conic-gradient({string.Join(", ", segments)}); --spin-rotation: {spinRotationDeg.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}deg;";
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        meetupEvent = Events.GetEvent();
+    }
+
+    private async Task SpinAsync()
+    {
+        if (isSpinning)
+        {
+            return;
+        }
+
+        var attendeesBeforeDraw = meetupEvent?.EligibleAttendees.ToArray() ?? [];
+        if (attendeesBeforeDraw.Length == 0)
+        {
+            spinError = "The wheel needs at least one attendee who has not already won.";
+            return;
+        }
+
+        spinError = null;
+        var winner = Events.DrawNextWinner();
+
+        if (winner is null)
+        {
+            spinError = "The wheel needs at least one remaining prize and one attendee who has not already won.";
+            meetupEvent = Events.GetEvent();
+            return;
+        }
+
+        var winnerIndex = Array.FindIndex(attendeesBeforeDraw, attendee => attendee.Id == winner.Attendee.Id);
+        var segmentSize = 360d / attendeesBeforeDraw.Length;
+        var winnerCenter = (winnerIndex * segmentSize) + (segmentSize / 2d);
+
+        selectedAttendeeId = winner.Attendee.Id;
+        spinRotationDeg = (360d * 7d) + (360d - winnerCenter);
+        isSpinning = true;
+        StateHasChanged();
+
+        await Task.Delay(4200);
+
+        isSpinning = false;
+        Navigation.NavigateTo($"manager/winner/{winner.Id}");
+    }
+
+    private static string LabelStyle(int index, int count, WheelNameDisplayMode displayMode, string wheelLabel)
+    {
+        var angleValue = (index + 0.5d) * 360d / count;
+        var angle = CssNumber(angleValue);
+        var labelFlip = ShouldFlipAngledLabel(angleValue, displayMode) ? "180deg" : "0deg";
+        var fontSize = CssNumber(LabelFontSize(displayMode, wheelLabel.Length));
+        var labelWidth = CssNumber(LabelWidth(displayMode, wheelLabel.Length));
+
+        return $"--segment-angle: {angle}deg; --label-flip: {labelFlip}; --label-font-size: {fontSize}rem; --label-width: {labelWidth}rem;";
+    }
+
+    private static string WheelLabelText(string displayName, WheelNameDisplayMode displayMode)
+    {
+        var maxLength = displayMode switch
+        {
+            WheelNameDisplayMode.FirstName => 11,
+            WheelNameDisplayMode.FullName => 18,
+            _ => displayName.Length
+        };
+
+        if (displayName.Length <= maxLength)
+        {
+            return displayName;
+        }
+
+        return $"{displayName[..Math.Max(1, maxLength - 3)].TrimEnd()}...";
+    }
+
+    private static bool ShouldFlipAngledLabel(double angle, WheelNameDisplayMode displayMode) =>
+        displayMode is WheelNameDisplayMode.FirstName or WheelNameDisplayMode.FullName
+        && angle is > 90d and < 270d;
+
+    private static double LabelFontSize(WheelNameDisplayMode displayMode, int labelLength) =>
+        displayMode switch
+        {
+            WheelNameDisplayMode.FirstName when labelLength <= 5 => 1.05d,
+            WheelNameDisplayMode.FirstName when labelLength <= 8 => 0.96d,
+            WheelNameDisplayMode.FirstName => 0.86d,
+            WheelNameDisplayMode.FullName when labelLength <= 11 => 0.82d,
+            WheelNameDisplayMode.FullName when labelLength <= 15 => 0.74d,
+            WheelNameDisplayMode.FullName => 0.66d,
+            _ => 1.55d
+        };
+
+    private static double LabelWidth(WheelNameDisplayMode displayMode, int labelLength) =>
+        displayMode switch
+        {
+            WheelNameDisplayMode.FirstName => Math.Clamp(2.8d + (labelLength * 0.45d), 4.6d, 7.6d),
+            WheelNameDisplayMode.FullName => Math.Clamp(3.5d + (labelLength * 0.35d), 6.4d, 9.8d),
+            _ => 4d
+        };
+
+    private static string CssNumber(double value) =>
+        value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private void SetWheelNameDisplayMode(WheelNameDisplayMode displayMode)
+    {
+        meetupEvent = Events.SetWheelNameDisplayMode(displayMode) ?? meetupEvent;
+        selectedAttendeeId = null;
+    }
+
+    private static string DisplayModeLabel(WheelNameDisplayMode displayMode) =>
+        displayMode switch
+        {
+            WheelNameDisplayMode.FirstName => "First names",
+            WheelNameDisplayMode.FullName => "Full names",
+            _ => "Initials"
+        };
+
+    private sealed record WheelSegment(Attendee Attendee, string DisplayName, string WheelLabel, string Style);
+}

@@ -1,2 +1,28 @@
 # Spinaprize.net
 A tool to be used by Meet-ups for selecting recipients of giveaways from sponsors.
+
+## Current MVP
+
+Spinaprize.net is a Blazor Web App for meetup giveaway draws. It currently supports:
+
+- Manager setup for meetup name, date, location, and logo branding.
+- Prize and sponsor setup with optional sponsor logos and website links.
+- Attendee entry through a QR-code link or manual six-digit code.
+- A screen-friendly draw wheel with organizer-selectable labels: initials by default, first names, or full names.
+- Private manager links for prize setup, winner reveals, and the manager-only report of winners, emails, prizes, and sponsors.
+- Closing the active event, which deletes the in-memory event data.
+- CSV export and a confirmation step before deleting event data.
+
+The visual design uses bright .NET-inspired purples with high-contrast text, large controls, keyboard focus states, projection-focused presentation screens, and reduced-motion support for accessibility.
+
+## Run locally
+
+```bash
+dotnet run --project src/Spinaprize.Web
+```
+
+## Test
+
+```bash
+dotnet test
+```

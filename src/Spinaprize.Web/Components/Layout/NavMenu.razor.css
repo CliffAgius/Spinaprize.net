@@ -1,0 +1,30 @@
+.nav-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+}
+
+.nav-menu ::deep .nav-link {
+    background: rgba(255, 255, 255, 0.15);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 800;
+    padding: 0.5rem 0.9rem;
+    text-decoration: none;
+}
+
+.nav-menu ::deep .nav-link:hover,
+.nav-menu ::deep .nav-link:focus-visible,
+.nav-menu ::deep .nav-link.active {
+    background: #ffffff;
+    color: #32105f;
+}
+
+.nav-menu ::deep .attendee-link {
+    background: #ffd700;
+    border-color: #ffd700;
+    color: #180733;
+}

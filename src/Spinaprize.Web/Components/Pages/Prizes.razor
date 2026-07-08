@@ -1,0 +1,193 @@
+@page "/manager/prizes"
+@rendermode InteractiveServer
+@inject SpinaprizeEventService Events
+@inject NavigationManager Navigation
+@inject ManagerAccessState ManagerAccess
+
+<PageTitle>Prizes · Spinaprize</PageTitle>
+
+@if (meetupEvent is null)
+{
+    <div class="alert alert-warning" role="alert">
+        Create a meetup draw before adding prizes.
+    </div>
+}
+else if (!HasManagerAccess)
+{
+    <div class="panel">
+        <p class="eyebrow">Manager access</p>
+        <h1 class="page-title">Organizer link required.</h1>
+        <p class="lead">Use the private manager link created with the meetup draw to edit prizes.</p>
+    </div>
+}
+else
+{
+    <section class="manager-heading">
+        <div>
+            <p class="eyebrow">Step 2</p>
+            <h1 class="page-title">Add prizes and sponsors.</h1>
+        </div>
+        <p class="lead">
+            Each prize is drawn in order. Add sponsor branding so winners get a clean reveal.
+        </p>
+    </section>
+
+    <div class="grid two manager-grid">
+        <EditForm Model="prizeForm" OnValidSubmit="AddPrizeAsync" FormName="prize-setup" class="panel form-panel prize-form">
+            <DataAnnotationsValidator />
+
+            <div>
+                <label class="form-label" for="prize-name">Prize</label>
+                <InputText id="prize-name" class="form-control" @bind-Value="prizeForm.Name" placeholder=".NET swag pack" />
+                <ValidationMessage For="() => prizeForm.Name" />
+            </div>
+
+            <div class="grid two">
+                <div>
+                    <label class="form-label" for="sponsor-name">Sponsor</label>
+                    <InputText id="sponsor-name" class="form-control" @bind-Value="prizeForm.SponsorName" placeholder="Contoso" />
+                    <ValidationMessage For="() => prizeForm.SponsorName" />
+                </div>
+
+                <div>
+                    <label class="form-label" for="sponsor-website">Sponsor website</label>
+                    <InputText id="sponsor-website" class="form-control" @bind-Value="prizeForm.SponsorWebsiteUrl" placeholder="https://example.com" />
+                    <ValidationMessage For="() => prizeForm.SponsorWebsiteUrl" />
+                </div>
+            </div>
+
+            <div>
+                <label class="form-label" for="sponsor-logo">Sponsor logo</label>
+                <InputFile id="sponsor-logo" class="form-control" OnChange="SponsorLogoSelectedAsync" accept="image/*" />
+                <div class="form-text">Optional. Keep it below 1.5 MB.</div>
+                @if (logoError is not null)
+                {
+                    <div class="field-error" role="alert">@logoError</div>
+                }
+            </div>
+
+            @if (sponsorLogoDataUrl is not null)
+            {
+                <img class="sponsor-logo" src="@sponsorLogoDataUrl" alt="Sponsor logo preview" />
+            }
+
+            <button class="btn btn-primary" type="submit">Add prize</button>
+        </EditForm>
+
+        <section class="panel">
+            <h2>Prize lineup</h2>
+            @if (meetupEvent.Prizes.Count == 0)
+            {
+                <p class="lead">No prizes yet. Add the first one to unlock the attendee QR code.</p>
+            }
+            else
+            {
+                <ol class="summary-list">
+                    @foreach (var prize in meetupEvent.Prizes)
+                    {
+                        <li>
+                            <strong>@prize.Name</strong>
+                            <span>Sponsored by @prize.SponsorName</span>
+                            @if (!string.IsNullOrWhiteSpace(prize.SponsorWebsiteUrl))
+                            {
+                                <a href="@prize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@prize.SponsorWebsiteUrl</a>
+                            }
+                            <button class="btn btn-secondary" type="button" @onclick="() => RemovePrize(prize.Id)" disabled="@meetupEvent.HasStartedDrawing">
+                                Remove
+                            </button>
+                        </li>
+                    }
+                </ol>
+            }
+
+            <div class="button-row mt-4">
+                @if (meetupEvent.Prizes.Count == 0)
+                {
+                    <button class="btn btn-primary" type="button" disabled>Add at least one prize to continue</button>
+                }
+                else
+                {
+                    <a class="btn btn-primary" href="manager/share">Continue to QR code</a>
+                }
+                <a class="btn btn-secondary" href="">Back to setup</a>
+            </div>
+        </section>
+    </div>
+
+    <details class="manager-link-card mt-4">
+        <summary>Private organizer link</summary>
+        <p>Bookmark this link if you need to reopen the manager controls from this browser session.</p>
+        <code>@OrganizerAccessLink</code>
+    </details>
+}
+
+@code {
+    private MeetupEvent? meetupEvent;
+    private PrizeSetupForm prizeForm = new();
+    private string? sponsorLogoDataUrl;
+    private string? logoError;
+    private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
+    private string OrganizerAccessLink => meetupEvent is null
+        ? string.Empty
+        : Navigation.ToAbsoluteUri($"/manager/access/{meetupEvent.ManagerKey}/prizes").ToString();
+
+    protected override void OnParametersSet()
+    {
+        RefreshEvent();
+    }
+
+    private void RefreshEvent()
+    {
+        meetupEvent = Events.GetEvent();
+    }
+
+    private async Task SponsorLogoSelectedAsync(InputFileChangeEventArgs args)
+    {
+        logoError = null;
+
+        try
+        {
+            sponsorLogoDataUrl = await BrowserFileReader.ToDataUrlAsync(args.File);
+        }
+        catch (IOException)
+        {
+            sponsorLogoDataUrl = null;
+            logoError = "Choose a sponsor logo image that is 1.5 MB or smaller.";
+        }
+    }
+
+    private Task AddPrizeAsync()
+    {
+        Events.AddPrize(new AddPrizeRequest(
+            prizeForm.Name,
+            prizeForm.SponsorName,
+            sponsorLogoDataUrl,
+            prizeForm.SponsorWebsiteUrl));
+
+        prizeForm = new PrizeSetupForm();
+        sponsorLogoDataUrl = null;
+        RefreshEvent();
+
+        return Task.CompletedTask;
+    }
+
+    private void RemovePrize(Guid prizeId)
+    {
+        Events.RemovePrize(prizeId);
+        RefreshEvent();
+    }
+
+    private sealed class PrizeSetupForm
+    {
+        [Required]
+        [StringLength(100, MinimumLength = 2)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(100, MinimumLength = 2)]
+        public string SponsorName { get; set; } = string.Empty;
+
+        [Url]
+        public string? SponsorWebsiteUrl { get; set; }
+    }
+}
