@@ -1,0 +1,119 @@
+@page "/enter"
+@page "/enter/{Code}"
+@rendermode InteractiveServer
+@inject SpinaprizeEventService Events
+
+<PageTitle>Enter prize draw · Spinaprize</PageTitle>
+
+<section class="hero entry-hero">
+    <div>
+        <p class="eyebrow">Attendee entry</p>
+        <h1>Join the prize draw.</h1>
+        @if (meetupEvent is not null)
+        {
+            <p class="lead">@meetupEvent.Name · @meetupEvent.Date.ToString("D") · @meetupEvent.Location</p>
+        }
+        else
+        {
+            <p class="lead">Scan the QR code or enter the six-digit meetup code shown by the organizer.</p>
+        }
+        <div class="entry-assurance" aria-hidden="true">
+            <span>Organizer chooses wheel names</span>
+            <span>Manager-only email</span>
+            <span>Deleted on close</span>
+        </div>
+    </div>
+
+    <EditForm Model="entryForm" OnValidSubmit="RegisterAsync" FormName="attendee-entry" class="panel form-panel">
+        <DataAnnotationsValidator />
+
+        @if (registrationResult is not null)
+        {
+            <div class="alert @(registrationResult.Succeeded ? "alert-success" : "alert-warning")" role="status">
+                @registrationResult.Message
+            </div>
+        }
+
+        <div>
+            <label class="form-label" for="entry-code">Meetup code</label>
+            <InputText id="entry-code" class="form-control" @bind-Value="entryForm.Code" maxlength="6" inputmode="numeric" />
+            <ValidationMessage For="() => entryForm.Code" />
+        </div>
+
+        <div>
+            <label class="form-label" for="attendee-name">Your name</label>
+            <InputText id="attendee-name" class="form-control" @bind-Value="entryForm.Name" autocomplete="name" />
+            <ValidationMessage For="() => entryForm.Name" />
+        </div>
+
+        <div>
+            <label class="form-label" for="attendee-email">Email address</label>
+            <InputText id="attendee-email" class="form-control" @bind-Value="entryForm.EmailAddress" autocomplete="email" inputmode="email" />
+            <ValidationMessage For="() => entryForm.EmailAddress" />
+        </div>
+
+        <div class="form-check">
+            <InputCheckbox id="photo-consent" class="form-check-input" @bind-Value="entryForm.PhotoConsentAccepted" />
+            <label class="form-check-label" for="photo-consent">
+                I understand that if I win, a photo with the prize may be shared on social media.
+            </label>
+        </div>
+        <ValidationMessage For="() => entryForm.PhotoConsentAccepted" />
+
+        <p class="privacy-note compact">
+            The organizer controls whether the wheel shows initials, first names, or full names. Email stays manager-only and event data is deleted when the event closes.
+        </p>
+
+        <button class="btn btn-primary" type="submit">Enter the draw</button>
+    </EditForm>
+</section>
+
+@code {
+    [Parameter]
+    public string? Code { get; set; }
+
+    private readonly EntryForm entryForm = new();
+    private MeetupEvent? meetupEvent;
+    private AttendeeRegistrationResult? registrationResult;
+
+    protected override void OnParametersSet()
+    {
+        if (!string.IsNullOrWhiteSpace(Code))
+        {
+            entryForm.Code = Code.Trim();
+        }
+
+        meetupEvent = Events.GetEventByManualCode(entryForm.Code);
+    }
+
+    private Task RegisterAsync()
+    {
+        registrationResult = Events.RegisterAttendee(new RegisterAttendeeRequest(
+            entryForm.Code,
+            entryForm.Name,
+            entryForm.EmailAddress,
+            entryForm.PhotoConsentAccepted));
+
+        meetupEvent = registrationResult.MeetupEvent ?? Events.GetEventByManualCode(entryForm.Code);
+
+        return Task.CompletedTask;
+    }
+
+    private sealed class EntryForm
+    {
+        [Required]
+        [RegularExpression("\\d{6}", ErrorMessage = "Enter the six-digit meetup code.")]
+        public string Code { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(100, MinimumLength = 2)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        [EmailAddress]
+        public string EmailAddress { get; set; } = string.Empty;
+
+        [Range(typeof(bool), "true", "true", ErrorMessage = "Please accept the photo consent to enter.")]
+        public bool PhotoConsentAccepted { get; set; }
+    }
+}

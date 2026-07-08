@@ -1,0 +1,59 @@
+@page "/manager/winner/{WinnerId:guid}"
+@rendermode InteractiveServer
+@inject SpinaprizeEventService Events
+@inject ManagerAccessState ManagerAccess
+
+<PageTitle>Winner · Spinaprize</PageTitle>
+
+@if (!HasManagerAccess)
+{
+    <div class="panel">
+        <p class="eyebrow">Manager access</p>
+        <h1 class="page-title">Organizer link required.</h1>
+        <p class="lead">Use the private manager link created with the meetup draw to reveal winners.</p>
+    </div>
+}
+else if (winner is null)
+{
+    <div class="alert alert-warning" role="alert">Winner details could not be found for the active meetup.</div>
+}
+else
+{
+    <section class="winner-card">
+        <p class="eyebrow">Congratulations</p>
+        <h1 class="winner-name">@winner.Attendee.Name</h1>
+        <p class="lead">You won <strong>@winner.Prize.Name</strong>.</p>
+
+        <article class="prize-card sponsor-spotlight mx-auto">
+            @if (winner.Prize.SponsorLogoDataUrl is not null)
+            {
+                <img class="sponsor-logo mx-auto" src="@winner.Prize.SponsorLogoDataUrl" alt="@winner.Prize.SponsorName logo" />
+            }
+            <span class="eyebrow">Prize sponsor</span>
+            <strong>Sponsored by @winner.Prize.SponsorName</strong>
+            @if (!string.IsNullOrWhiteSpace(winner.Prize.SponsorWebsiteUrl))
+            {
+                <a href="@winner.Prize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@winner.Prize.SponsorWebsiteUrl</a>
+            }
+        </article>
+
+        <div class="button-row justify-content-center mt-4">
+            <a class="btn btn-primary" href="manager/wheel">Draw next prize</a>
+            <a class="btn btn-secondary" href="manager/report">Manager report</a>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public Guid WinnerId { get; set; }
+
+    private PrizeWinner? winner;
+    private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
+
+    protected override void OnParametersSet()
+    {
+        winner = Events.GetWinner(WinnerId);
+    }
+
+}

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Spinaprize.Web/Spinaprize.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Spinaprize.Web.Tests/Spinaprize.Web.Tests.csproj" />
+  </Folder>
+</Solution>

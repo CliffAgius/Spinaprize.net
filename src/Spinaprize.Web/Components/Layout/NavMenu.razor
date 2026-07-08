@@ -1,0 +1,27 @@
+﻿@inject SpinaprizeEventService Events
+@inject ManagerAccessState ManagerAccess
+@inject NavigationManager Navigation
+
+@{
+    var activeEvent = Events.GetEvent();
+    var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri).Split(['?', '#'])[0].TrimEnd('/');
+    var isAttendeeEntry = relativePath.StartsWith("enter", StringComparison.OrdinalIgnoreCase);
+    var hasManagerAccess = ManagerAccess.HasManagerAccess(Events) && !isAttendeeEntry;
+}
+
+<nav class="nav-menu" aria-label="Primary navigation">
+    <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Create event</NavLink>
+
+    @if (activeEvent is not null && hasManagerAccess)
+    {
+        <NavLink class="nav-link" href="manager/prizes">Prizes</NavLink>
+        <NavLink class="nav-link" href="manager/share">QR &amp; code</NavLink>
+        <NavLink class="nav-link" href="manager/wheel">Draw wheel</NavLink>
+        <NavLink class="nav-link" href="manager/report">Manager report</NavLink>
+    }
+
+    @if (activeEvent is not null)
+    {
+        <NavLink class="nav-link attendee-link" href="@($"enter/{activeEvent.ManualCode}")">Attendee entry</NavLink>
+    }
+</nav>

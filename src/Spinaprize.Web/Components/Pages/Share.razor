@@ -1,0 +1,73 @@
+@page "/manager/share"
+@rendermode InteractiveServer
+@inject SpinaprizeEventService Events
+@inject QrCodeService QrCodes
+@inject NavigationManager Navigation
+@inject ManagerAccessState ManagerAccess
+
+<PageTitle>QR code · Spinaprize</PageTitle>
+
+@if (meetupEvent is null)
+{
+    <div class="alert alert-warning" role="alert">Create a meetup draw before sharing an entry code.</div>
+}
+else if (!HasManagerAccess)
+{
+    <div class="panel">
+        <p class="eyebrow">Manager access</p>
+        <h1 class="page-title">Organizer link required.</h1>
+        <p class="lead">Use the private manager link created with the meetup draw to show the QR code and manual entry code.</p>
+    </div>
+}
+else
+{
+    <p class="eyebrow">Step 3</p>
+    <h1 class="page-title">Share the attendee entry.</h1>
+
+    <div class="grid two">
+        <section class="panel qr-card">
+            <h2>Scan to enter</h2>
+            <div class="qr-code" aria-label="QR code for attendee entry link">
+                @((MarkupString)qrSvg)
+            </div>
+            <a href="@entryLink">@entryLink</a>
+        </section>
+
+        <section class="panel">
+            <h2>Manual six-digit code</h2>
+            <p class="lead">Show this code on screen for attendees who prefer to type it in.</p>
+            <p class="code-display" aria-label="Manual event code">@meetupEvent.ManualCode</p>
+
+            <div class="status-card mt-4">
+                <strong>@meetupEvent.Attendees.Count attendee(s) entered</strong>
+                <p class="mb-0">@meetupEvent.Prizes.Count prize(s) ready to draw.</p>
+            </div>
+
+            <div class="button-row mt-4">
+                <a class="btn btn-primary" href="manager/wheel">Open draw wheel</a>
+                <a class="btn btn-secondary" href="@($"enter/{meetupEvent.ManualCode}")">Preview attendee entry</a>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private MeetupEvent? meetupEvent;
+    private string entryLink = string.Empty;
+    private string qrSvg = string.Empty;
+    private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
+
+    protected override void OnParametersSet()
+    {
+        meetupEvent = Events.GetEvent();
+
+        if (meetupEvent is null)
+        {
+            return;
+        }
+
+        entryLink = new Uri(new Uri(Navigation.BaseUri), $"enter/{meetupEvent.ManualCode}").ToString();
+        qrSvg = QrCodes.GenerateSvg(entryLink);
+    }
+
+}

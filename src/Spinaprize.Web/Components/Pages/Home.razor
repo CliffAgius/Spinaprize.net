@@ -1,0 +1,105 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@inject SpinaprizeEventService Events
+@inject NavigationManager Navigation
+
+<PageTitle>Create meetup draw · Spinaprize</PageTitle>
+
+<section class="hero">
+    <div>
+        <p class="eyebrow">Meetup manager setup</p>
+        <h1>Spin up a prize draw in minutes.</h1>
+        <p class="lead">
+            Create a branded meetup giveaway, collect attendee entries by QR code or six-digit code,
+            then draw prize winners on a screen-friendly wheel.
+        </p>
+    </div>
+
+    <EditForm Model="setup" OnValidSubmit="CreateEventAsync" FormName="meetup-setup" class="panel form-panel">
+        <DataAnnotationsValidator />
+
+        <div>
+            <label class="form-label" for="meetup-name">Meetup name</label>
+            <InputText id="meetup-name" class="form-control" @bind-Value="setup.Name" placeholder="Community Spark Night" />
+            <ValidationMessage For="() => setup.Name" />
+        </div>
+
+        <div class="grid two">
+            <div>
+                <label class="form-label" for="meetup-date">Date</label>
+                <InputDate id="meetup-date" class="form-control" @bind-Value="setup.Date" />
+                <ValidationMessage For="() => setup.Date" />
+            </div>
+            <div>
+                <label class="form-label" for="meetup-location">Location</label>
+                <InputText id="meetup-location" class="form-control" @bind-Value="setup.Location" placeholder="Cologne, Germany" />
+                <ValidationMessage For="() => setup.Location" />
+            </div>
+        </div>
+
+        <div>
+            <label class="form-label" for="meetup-logo">Meetup logo</label>
+            <InputFile id="meetup-logo" class="form-control" OnChange="LogoSelectedAsync" accept="image/*" />
+            <div class="form-text">Used at the top of every page. Keep it below 1.5 MB.</div>
+            @if (logoError is not null)
+            {
+                <div class="field-error" role="alert">@logoError</div>
+            }
+        </div>
+
+        @if (logoDataUrl is not null)
+        {
+            <img class="event-logo-preview" src="@logoDataUrl" alt="Meetup logo preview" />
+        }
+
+        <button class="btn btn-primary" type="submit">Create meetup draw</button>
+    </EditForm>
+</section>
+
+@code {
+    private readonly EventSetupForm setup = new();
+    private string? logoDataUrl;
+    private string? logoError;
+
+    private async Task LogoSelectedAsync(InputFileChangeEventArgs args)
+    {
+        logoError = null;
+        var file = args.File;
+
+        try
+        {
+            logoDataUrl = await BrowserFileReader.ToDataUrlAsync(file);
+        }
+        catch (IOException)
+        {
+            logoDataUrl = null;
+            logoError = "Choose a logo image that is 1.5 MB or smaller.";
+        }
+    }
+
+    private Task CreateEventAsync()
+    {
+        var meetupEvent = Events.CreateEvent(new CreateMeetupEventRequest(
+            setup.Name,
+            DateOnly.FromDateTime(setup.Date),
+            setup.Location,
+            logoDataUrl));
+
+        Navigation.NavigateTo($"manager/access/{meetupEvent.ManagerKey}/prizes", forceLoad: true);
+        return Task.CompletedTask;
+    }
+
+    private sealed class EventSetupForm
+    {
+        [Required]
+        [StringLength(90, MinimumLength = 3)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        public DateTime Date { get; set; } = DateTime.Today;
+
+        [Required]
+        [StringLength(90, MinimumLength = 2)]
+        public string Location { get; set; } = string.Empty;
+    }
+}
