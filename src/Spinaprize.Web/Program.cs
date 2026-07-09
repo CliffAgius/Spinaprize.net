@@ -39,7 +39,7 @@ app.MapGet("/manager/access/{key}/{target?}", (
         {
             HttpOnly = true,
             IsEssential = true,
-            MaxAge = TimeSpan.FromHours(8),
+            MaxAge = TimeSpan.FromDays(14),
             SameSite = SameSiteMode.Lax,
             Secure = context.Request.IsHttps
         });
@@ -47,6 +47,7 @@ app.MapGet("/manager/access/{key}/{target?}", (
     var route = target switch
     {
         "share" => "share",
+        "settings" => "settings",
         "wheel" => "wheel",
         "report" => "report",
         _ => "prizes"

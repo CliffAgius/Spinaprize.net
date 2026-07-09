@@ -1,7 +1,6 @@
 @page "/manager/prizes"
 @rendermode InteractiveServer
 @inject SpinaprizeEventService Events
-@inject NavigationManager Navigation
 @inject ManagerAccessState ManagerAccess
 
 <PageTitle>Prizes · Spinaprize</PageTitle>
@@ -18,6 +17,7 @@ else if (!HasManagerAccess)
         <p class="eyebrow">Manager access</p>
         <h1 class="page-title">Organizer link required.</h1>
         <p class="lead">Use the private manager link created with the meetup draw to edit prizes.</p>
+        <a class="btn btn-primary" href="">Go to overview and recover access</a>
     </div>
 }
 else
@@ -31,6 +31,11 @@ else
             Each prize is drawn in order. Add sponsor branding so winners get a clean reveal.
         </p>
     </section>
+
+    @if (prizeStatusMessage is not null)
+    {
+        <div class="alert @(prizeStatusIsWarning ? "alert-warning" : "alert-success")" role="status">@prizeStatusMessage</div>
+    }
 
     <div class="grid two manager-grid">
         <EditForm Model="prizeForm" OnValidSubmit="AddPrizeAsync" FormName="prize-setup" class="panel form-panel prize-form">
@@ -92,9 +97,22 @@ else
                             {
                                 <a href="@prize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@prize.SponsorWebsiteUrl</a>
                             }
-                            <button class="btn btn-secondary" type="button" @onclick="() => RemovePrize(prize.Id)" disabled="@meetupEvent.HasStartedDrawing">
-                                Remove
-                            </button>
+                            @if (pendingPrizeRemovalId == prize.Id)
+                            {
+                                <div class="inline-confirmation" role="alert">
+                                    <span>Remove this prize from the lineup?</span>
+                                    <div class="button-row">
+                                        <button class="btn btn-danger" type="button" @onclick="() => ConfirmRemovePrize(prize.Id)">Yes, remove it</button>
+                                        <button class="btn btn-secondary" type="button" @onclick="CancelRemovePrize">Keep prize</button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <button class="btn btn-secondary" type="button" @onclick="() => RequestRemovePrize(prize.Id)" disabled="@meetupEvent.HasStartedDrawing">
+                                    @(meetupEvent.HasStartedDrawing ? "Locked after draw" : "Remove")
+                                </button>
+                            }
                         </li>
                     }
                 </ol>
@@ -107,18 +125,14 @@ else
                 }
                 else
                 {
-                    <a class="btn btn-primary" href="manager/share">Continue to QR code</a>
+                    <a class="btn btn-primary" href="manager/settings">Continue to draw settings</a>
                 }
-                <a class="btn btn-secondary" href="">Back to setup</a>
+               <a class="btn btn-secondary" href="">Organizer overview</a>
             </div>
         </section>
     </div>
 
-    <details class="manager-link-card mt-4">
-        <summary>Private organizer link</summary>
-        <p>Bookmark this link if you need to reopen the manager controls from this browser session.</p>
-        <code>@OrganizerAccessLink</code>
-    </details>
+    <OrganizerAccessDetails MeetupEvent="meetupEvent" Target="prizes" CssClass="manager-link-card mt-4" />
 }
 
 @code {
@@ -126,11 +140,10 @@ else
     private PrizeSetupForm prizeForm = new();
     private string? sponsorLogoDataUrl;
     private string? logoError;
+    private Guid? pendingPrizeRemovalId;
+    private string? prizeStatusMessage;
+    private bool prizeStatusIsWarning;
     private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
-    private string OrganizerAccessLink => meetupEvent is null
-        ? string.Empty
-        : Navigation.ToAbsoluteUri($"/manager/access/{meetupEvent.ManagerKey}/prizes").ToString();
-
     protected override void OnParametersSet()
     {
         RefreshEvent();
@@ -166,14 +179,33 @@ else
 
         prizeForm = new PrizeSetupForm();
         sponsorLogoDataUrl = null;
+        pendingPrizeRemovalId = null;
+        prizeStatusMessage = "Prize added. Add another prize or continue to the QR code when the lineup is ready.";
+        prizeStatusIsWarning = false;
         RefreshEvent();
 
         return Task.CompletedTask;
     }
 
-    private void RemovePrize(Guid prizeId)
+    private void RequestRemovePrize(Guid prizeId)
     {
-        Events.RemovePrize(prizeId);
+        pendingPrizeRemovalId = prizeId;
+        prizeStatusMessage = null;
+    }
+
+    private void CancelRemovePrize()
+    {
+        pendingPrizeRemovalId = null;
+    }
+
+    private void ConfirmRemovePrize(Guid prizeId)
+    {
+        var removed = Events.RemovePrize(prizeId);
+        pendingPrizeRemovalId = null;
+        prizeStatusMessage = removed
+            ? "Prize removed from the lineup."
+            : "That prize could not be removed because drawing has already started.";
+        prizeStatusIsWarning = !removed;
         RefreshEvent();
     }
 

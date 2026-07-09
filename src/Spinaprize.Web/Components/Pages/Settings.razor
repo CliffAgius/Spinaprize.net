@@ -1,0 +1,137 @@
+@page "/manager/settings"
+@rendermode InteractiveServer
+@inject SpinaprizeEventService Events
+@inject ManagerAccessState ManagerAccess
+@inject NavigationManager Navigation
+
+<PageTitle>Draw settings · Spinaprize</PageTitle>
+
+@if (meetupEvent is null)
+{
+    <div class="alert alert-warning" role="alert">Create a meetup draw before changing draw settings.</div>
+}
+else if (!HasManagerAccess)
+{
+    <div class="panel">
+        <p class="eyebrow">Manager access</p>
+        <h1 class="page-title">Organizer link required.</h1>
+        <p class="lead">Use the private manager link created with the meetup draw to change draw settings.</p>
+        <a class="btn btn-primary" href="">Go to overview and recover access</a>
+    </div>
+}
+else if (meetupEvent.Prizes.Count == 0)
+{
+    <div class="panel">
+        <p class="eyebrow">Step 2</p>
+        <h1 class="page-title">Add a prize first.</h1>
+        <p class="lead">The draw settings are available after at least one prize is in the lineup.</p>
+        <a class="btn btn-primary" href="manager/prizes">Add prizes</a>
+    </div>
+}
+else
+{
+    <section class="manager-heading">
+        <div>
+            <p class="eyebrow">Step 3</p>
+            <h1 class="page-title">Review draw settings.</h1>
+        </div>
+        <p class="lead">
+            Choose what appears on the wheel and whether winners stay eligible for later prizes.
+        </p>
+    </section>
+
+    <div class="grid two manager-grid">
+        <section class="panel settings-panel">
+            <section class="display-settings first">
+                <h2 id="wheel-display-heading">Names on wheel</h2>
+                <div class="name-display-toggle" role="group" aria-labelledby="wheel-display-heading">
+                    @foreach (var mode in NameDisplayModes)
+                    {
+                        <button class="@(mode == meetupEvent.WheelNameDisplayMode ? "active" : null)" type="button" @onclick="() => SetWheelNameDisplayMode(mode)">
+                            @DisplayModeLabel(mode)
+                        </button>
+                    }
+                </div>
+                <p>@DisplayModeHint</p>
+            </section>
+
+            <section class="display-settings">
+                <h2>Repeat winners</h2>
+                <div class="form-check">
+                    <input id="allow-repeat-winners" class="form-check-input" type="checkbox" checked="@meetupEvent.AllowRepeatWinners" @onchange="SetAllowRepeatWinners" />
+                    <label class="form-check-label" for="allow-repeat-winners">
+                        Keep winners eligible for future prizes
+                    </label>
+                </div>
+                <p>@RepeatWinnerHint</p>
+            </section>
+        </section>
+
+        <section class="panel">
+            <h2>Ready check</h2>
+            <ol class="summary-list">
+                <li>
+                    <strong>@meetupEvent.Prizes.Count prize(s)</strong>
+                    <span>@(meetupEvent.NextPrize is null ? "All prizes have winners." : $"Next: {meetupEvent.NextPrize.Name}")</span>
+                </li>
+                <li>
+                    <strong>@meetupEvent.Attendees.Count attendee(s)</strong>
+                    <span>@(meetupEvent.Attendees.Count == 0 ? "People enter after you show the QR code." : "Entries are ready for the wheel.")</span>
+                </li>
+                <li>
+                    <strong>@DisplayModeLabel(meetupEvent.WheelNameDisplayMode)</strong>
+                    <span>@(meetupEvent.AllowRepeatWinners ? "Repeat winners enabled." : "One win per attendee.")</span>
+                </li>
+            </ol>
+
+            <div class="button-row mt-4">
+                <button class="btn btn-primary" type="button" @onclick="ContinueToShare">Continue to QR code</button>
+                <a class="btn btn-secondary" href="manager/prizes">Back to prizes</a>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private MeetupEvent? meetupEvent;
+    private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
+    private static readonly WheelNameDisplayMode[] NameDisplayModes = Enum.GetValues<WheelNameDisplayMode>();
+    private string DisplayModeHint => meetupEvent?.WheelNameDisplayMode switch
+    {
+        WheelNameDisplayMode.FirstName => "Show first names on each wheel segment.",
+        WheelNameDisplayMode.FullName => "Show full names on each wheel segment.",
+        _ => "Show initials on each wheel segment."
+    };
+    private string RepeatWinnerHint => meetupEvent?.AllowRepeatWinners == true
+        ? "A winner can be drawn again for another prize."
+        : "After someone wins, they are skipped for the remaining prizes.";
+
+    protected override void OnParametersSet()
+    {
+        meetupEvent = Events.GetEvent();
+    }
+
+    private void SetWheelNameDisplayMode(WheelNameDisplayMode displayMode)
+    {
+        meetupEvent = Events.SetWheelNameDisplayMode(displayMode) ?? meetupEvent;
+    }
+
+    private void SetAllowRepeatWinners(ChangeEventArgs args)
+    {
+        meetupEvent = Events.SetAllowRepeatWinners(args.Value is true) ?? meetupEvent;
+    }
+
+    private void ContinueToShare()
+    {
+        meetupEvent = Events.MarkDrawSettingsReviewed() ?? meetupEvent;
+        Navigation.NavigateTo("manager/share");
+    }
+
+    private static string DisplayModeLabel(WheelNameDisplayMode displayMode) =>
+        displayMode switch
+        {
+            WheelNameDisplayMode.FirstName => "First names",
+            WheelNameDisplayMode.FullName => "Full names",
+            _ => "Initials"
+        };
+}

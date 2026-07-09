@@ -28,3 +28,19 @@
     border-color: #ffd700;
     color: #180733;
 }
+
+@media (max-width: 720px) {
+    .nav-menu {
+        flex-wrap: nowrap;
+        margin-inline: -0.25rem;
+        overflow-x: auto;
+        padding: 0.1rem 0.25rem 0.3rem;
+        scrollbar-width: thin;
+    }
+
+    .nav-menu ::deep .nav-link {
+        flex: 0 0 auto;
+        min-height: 2.75rem;
+        white-space: nowrap;
+    }
+}

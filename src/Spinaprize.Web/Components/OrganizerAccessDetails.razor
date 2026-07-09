@@ -1,0 +1,88 @@
+@inject IJSRuntime JavaScript
+@inject NavigationManager Navigation
+
+@if (MeetupEvent is not null)
+{
+    <details class="@CssClass">
+        <summary>Private organizer resume and recovery</summary>
+        <p>Open only when you need to save or copy these organizer-only details. Anyone with either value can manage the active draw.</p>
+
+        <section class="secret-group" aria-label="Private organizer link">
+            <strong>Private organizer link</strong>
+            <div class="secret-line">
+                <code class="secret-value @(linkRevealed ? "revealed" : null)">@OrganizerAccessLink</code>
+                <div class="button-row secret-actions">
+                    <button class="btn btn-secondary" type="button" @onclick="ToggleLink">
+                        @(linkRevealed ? "Hide link" : "Show link")
+                    </button>
+                    <button class="btn btn-secondary" type="button" @onclick="CopyOrganizerLinkAsync">Copy link</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="secret-group" aria-label="Organizer recovery code">
+            <strong>Organizer recovery code</strong>
+            <div class="secret-line">
+                <code class="secret-value recovery-code @(recoveryCodeRevealed ? "revealed" : null)">@MeetupEvent.OrganizerRecoveryCode</code>
+                <div class="button-row secret-actions">
+                    <button class="btn btn-secondary" type="button" @onclick="ToggleRecoveryCode">
+                        @(recoveryCodeRevealed ? "Hide code" : "Show code")
+                    </button>
+                    <button class="btn btn-secondary" type="button" @onclick="CopyRecoveryCodeAsync">Copy code</button>
+                </div>
+            </div>
+        </section>
+
+        @if (copyStatus is not null)
+        {
+            <p class="copy-status" role="status" aria-live="polite">@copyStatus</p>
+        }
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MeetupEvent? MeetupEvent { get; set; }
+
+    [Parameter]
+    public string Target { get; set; } = "prizes";
+
+    [Parameter]
+    public string CssClass { get; set; } = "manager-link-card";
+
+    private bool linkRevealed;
+    private bool recoveryCodeRevealed;
+    private string? copyStatus;
+    private string OrganizerAccessLink => MeetupEvent is null
+        ? string.Empty
+        : Navigation.ToAbsoluteUri($"/manager/access/{MeetupEvent.ManagerKey}/{Target}").ToString();
+
+    private void ToggleLink()
+    {
+        linkRevealed = !linkRevealed;
+    }
+
+    private void ToggleRecoveryCode()
+    {
+        recoveryCodeRevealed = !recoveryCodeRevealed;
+    }
+
+    private Task CopyOrganizerLinkAsync() =>
+        CopyAsync(OrganizerAccessLink, "Organizer link");
+
+    private Task CopyRecoveryCodeAsync() =>
+        CopyAsync(MeetupEvent?.OrganizerRecoveryCode ?? string.Empty, "Organizer recovery code");
+
+    private async Task CopyAsync(string value, string label)
+    {
+        try
+        {
+            await JavaScript.InvokeVoidAsync("navigator.clipboard.writeText", value);
+            copyStatus = $"{label} copied.";
+        }
+        catch (JSException)
+        {
+            copyStatus = $"{label} could not be copied. Show it and copy it manually.";
+        }
+    }
+}

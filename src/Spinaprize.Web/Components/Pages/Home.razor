@@ -2,64 +2,225 @@
 @rendermode InteractiveServer
 @inject SpinaprizeEventService Events
 @inject NavigationManager Navigation
+@inject ManagerAccessState ManagerAccess
 
 <PageTitle>Create meetup draw · Spinaprize</PageTitle>
 
-<section class="hero">
-    <div>
-        <p class="eyebrow">Meetup manager setup</p>
-        <h1>Spin up a prize draw in minutes.</h1>
-        <p class="lead">
-            Create a branded meetup giveaway, collect attendee entries by QR code or six-digit code,
-            then draw prize winners on a screen-friendly wheel.
-        </p>
-    </div>
-
-    <EditForm Model="setup" OnValidSubmit="CreateEventAsync" FormName="meetup-setup" class="panel form-panel">
-        <DataAnnotationsValidator />
-
+@if (activeEvent is not null)
+{
+    <section class="hero active-event-hero">
         <div>
-            <label class="form-label" for="meetup-name">Meetup name</label>
-            <InputText id="meetup-name" class="form-control" @bind-Value="setup.Name" placeholder="Community Spark Night" />
-            <ValidationMessage For="() => setup.Name" />
+            <p class="eyebrow">Active meetup draw</p>
+            <h1>Pick up where you left off.</h1>
+            <p class="lead">@activeEvent.Name · @activeEvent.Date.ToString("D") · @activeEvent.Location</p>
+            <p class="privacy-note">
+                This draw is saved on the server and can be resumed with the private organizer link. Starting a second draw is blocked until this one is closed from the manager report.
+            </p>
+
+            <div class="button-row">
+                @if (HasManagerAccess)
+                {
+                    <a class="btn btn-primary" href="@ResumePath">@ResumeActionLabel</a>
+                    <a class="btn btn-secondary" href="manager/report">Manager report</a>
+                }
+                else
+                {
+                    @if (CanResumeUnsharedSetup)
+                    {
+                        <button class="btn btn-primary" type="button" @onclick="ResumeUnsharedSetup">Resume organizer setup</button>
+                        <a class="btn btn-secondary" href="enter">Open attendee entry</a>
+                    }
+                    else
+                    {
+                        <a class="btn btn-primary" href="enter">Enter attendee code</a>
+                    }
+                }
+            </div>
         </div>
 
-        <div class="grid two">
-            <div>
-                <label class="form-label" for="meetup-date">Date</label>
-                <InputDate id="meetup-date" class="form-control" @bind-Value="setup.Date" />
-                <ValidationMessage For="() => setup.Date" />
+        <section class="panel form-panel">
+            <h2>Current state</h2>
+            <div class="status-grid">
+                <div class="status-card compact">
+                    <strong>@activeEvent.Prizes.Count</strong>
+                    <span>Prize(s)</span>
+                </div>
+                <div class="status-card compact">
+                    <strong>@activeEvent.Attendees.Count</strong>
+                    <span>Attendee(s)</span>
+                </div>
+                <div class="status-card compact">
+                    <strong>@activeEvent.Winners.Count</strong>
+                    <span>Winner(s)</span>
+                </div>
             </div>
-            <div>
-                <label class="form-label" for="meetup-location">Location</label>
-                <InputText id="meetup-location" class="form-control" @bind-Value="setup.Location" placeholder="Cologne, Germany" />
-                <ValidationMessage For="() => setup.Location" />
-            </div>
-        </div>
 
-        <div>
-            <label class="form-label" for="meetup-logo">Meetup logo</label>
-            <InputFile id="meetup-logo" class="form-control" OnChange="LogoSelectedAsync" accept="image/*" />
-            <div class="form-text">Used at the top of every page. Keep it below 1.5 MB.</div>
-            @if (logoError is not null)
+            @if (HasManagerAccess)
             {
-                <div class="field-error" role="alert">@logoError</div>
+                <ol class="flow-list">
+                    <li class="@StepClass(activeEvent.Prizes.Count > 0)">
+                        <strong>Prizes</strong>
+                        <span>@(activeEvent.Prizes.Count == 0 ? "Add at least one prize." : "Prize lineup ready.")</span>
+                    </li>
+                    <li class="@StepClass(activeEvent.DrawSettingsReviewed)">
+                        <strong>Settings</strong>
+                        <span>@(activeEvent.DrawSettingsReviewed ? "Draw settings reviewed." : "Review the wheel and winner rules.")</span>
+                    </li>
+                    <li class="@StepClass(activeEvent.Attendees.Count > 0)">
+                        <strong>Attendees</strong>
+                        <span>@(activeEvent.Attendees.Count == 0 ? "Share the QR code or manual code." : "Entries are coming in.")</span>
+                    </li>
+                    <li class="@StepClass(activeEvent.Winners.Count > 0 || activeEvent.AllPrizesDrawn)">
+                        <strong>Draw</strong>
+                        <span>@DrawStateText</span>
+                    </li>
+                </ol>
+
+                <OrganizerAccessDetails MeetupEvent="activeEvent" Target="@ResumeTarget" />
             }
+            else
+            {
+                @if (CanResumeUnsharedSetup)
+                {
+                    <div class="alert alert-info" role="status">
+                        Setup was interrupted before this draw was shared. You can safely resume organizer controls from here.
+                    </div>
+                    <button class="btn btn-primary" type="button" @onclick="ResumeUnsharedSetup">Resume organizer setup</button>
+                }
+                else
+                {
+                    <EditForm Model="recoveryForm" OnValidSubmit="RecoverManagerAccess" FormName="manager-recovery" class="recovery-panel">
+                        <DataAnnotationsValidator />
+                        <h3>Organizer recovery</h3>
+                        <p>Lost the private link? Enter the organizer recovery code shown on manager pages.</p>
+
+                        @if (recoveryError is not null)
+                        {
+                            <div class="alert alert-warning" role="alert">@recoveryError</div>
+                        }
+
+                        <div>
+                            <label class="form-label" for="recovery-code">Organizer recovery code</label>
+                            <InputText id="recovery-code" class="form-control" @bind-Value="recoveryForm.OrganizerRecoveryCode" maxlength="10" inputmode="numeric" autocomplete="off" />
+                            <div class="form-text">This is different from the attendee entry code.</div>
+                            <ValidationMessage For="() => recoveryForm.OrganizerRecoveryCode" />
+                        </div>
+
+                        <div>
+                            <label class="form-label" for="recovery-name">Meetup name</label>
+                            <InputText id="recovery-name" class="form-control" @bind-Value="recoveryForm.EventName" autocomplete="organization" />
+                            <ValidationMessage For="() => recoveryForm.EventName" />
+                        </div>
+
+                        <button class="btn btn-secondary" type="submit">Recover organizer access</button>
+                    </EditForm>
+                }
+            }
+        </section>
+    </section>
+}
+else
+{
+    <section class="hero">
+        <div>
+            <p class="eyebrow">Meetup manager setup</p>
+            <h1>Spin up a prize draw in minutes.</h1>
+            <p class="lead">
+                Create a branded meetup giveaway, collect attendee entries by QR code or six-digit code,
+                then draw prize winners on a screen-friendly wheel.
+            </p>
         </div>
 
-        @if (logoDataUrl is not null)
-        {
-            <img class="event-logo-preview" src="@logoDataUrl" alt="Meetup logo preview" />
-        }
+        <EditForm Model="setup" OnValidSubmit="CreateEventAsync" FormName="meetup-setup" class="panel form-panel">
+            <DataAnnotationsValidator />
 
-        <button class="btn btn-primary" type="submit">Create meetup draw</button>
-    </EditForm>
-</section>
+            @if (createError is not null)
+            {
+                <div class="alert alert-warning" role="alert">@createError</div>
+            }
+
+            <div>
+                <label class="form-label" for="meetup-name">Meetup name</label>
+                <InputText id="meetup-name" class="form-control" @bind-Value="setup.Name" placeholder="Community Spark Night" />
+                <ValidationMessage For="() => setup.Name" />
+            </div>
+
+            <div class="grid two">
+                <div>
+                    <label class="form-label" for="meetup-date">Date</label>
+                    <InputDate id="meetup-date" class="form-control" @bind-Value="setup.Date" />
+                    <ValidationMessage For="() => setup.Date" />
+                </div>
+                <div>
+                    <label class="form-label" for="meetup-location">Location</label>
+                    <InputText id="meetup-location" class="form-control" @bind-Value="setup.Location" placeholder="Cologne, Germany" />
+                    <ValidationMessage For="() => setup.Location" />
+                </div>
+            </div>
+
+            <div>
+                <label class="form-label" for="meetup-logo">Meetup logo</label>
+                <InputFile id="meetup-logo" class="form-control" OnChange="LogoSelectedAsync" accept="image/*" />
+                <div class="form-text">Used at the top of every page. Keep it below 1.5 MB.</div>
+                @if (logoError is not null)
+                {
+                    <div class="field-error" role="alert">@logoError</div>
+                }
+            </div>
+
+            @if (logoDataUrl is not null)
+            {
+                <img class="event-logo-preview" src="@logoDataUrl" alt="Meetup logo preview" />
+            }
+
+            <button class="btn btn-primary" type="submit">Create meetup draw</button>
+        </EditForm>
+    </section>
+}
 
 @code {
     private readonly EventSetupForm setup = new();
+    private readonly ManagerRecoveryForm recoveryForm = new();
+    private MeetupEvent? activeEvent;
     private string? logoDataUrl;
     private string? logoError;
+    private string? createError;
+    private string? recoveryError;
+    private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
+    private bool CanResumeUnsharedSetup => activeEvent is { Prizes.Count: 0, Attendees.Count: 0, Winners.Count: 0 };
+    private string ResumeTarget => activeEvent switch
+    {
+        null => "prizes",
+        { Prizes.Count: 0 } => "prizes",
+        { DrawSettingsReviewed: false } => "settings",
+        { Attendees.Count: 0 } => "share",
+        { NextPrize: not null } => "wheel",
+        _ => "report"
+    };
+    private string ResumePath => $"manager/{ResumeTarget}";
+    private string ResumeActionLabel => activeEvent switch
+    {
+        null => "Start setup",
+        { Prizes.Count: 0 } => "Add prizes",
+        { DrawSettingsReviewed: false } => "Review draw settings",
+        { Attendees.Count: 0 } => "Share QR code",
+        { NextPrize: not null } => "Open draw wheel",
+        _ => "View final report"
+    };
+    private string DrawStateText => activeEvent switch
+    {
+        null => string.Empty,
+        { Prizes.Count: 0 } => "Waiting for prizes.",
+        { Attendees.Count: 0 } => "Waiting for attendees.",
+        { NextPrize: null } => "All prizes have winners.",
+        { Winners.Count: > 0 } => "Continue the remaining draws.",
+        _ => "Ready when attendees are in."
+    };
+
+    protected override void OnParametersSet()
+    {
+        activeEvent = Events.GetEvent();
+    }
 
     private async Task LogoSelectedAsync(InputFileChangeEventArgs args)
     {
@@ -79,15 +240,61 @@
 
     private Task CreateEventAsync()
     {
-        var meetupEvent = Events.CreateEvent(new CreateMeetupEventRequest(
-            setup.Name,
-            DateOnly.FromDateTime(setup.Date),
-            setup.Location,
-            logoDataUrl));
+        activeEvent = Events.GetEvent();
+        if (activeEvent is not null)
+        {
+            createError = "An active draw already exists. Resume it or close it from the manager report before creating another draw.";
+            return Task.CompletedTask;
+        }
+
+        MeetupEvent meetupEvent;
+        try
+        {
+            meetupEvent = Events.CreateEvent(new CreateMeetupEventRequest(
+                setup.Name,
+                DateOnly.FromDateTime(setup.Date),
+                setup.Location,
+                logoDataUrl));
+        }
+        catch (InvalidOperationException exception)
+        {
+            activeEvent = Events.GetEvent();
+            createError = exception.Message;
+            return Task.CompletedTask;
+        }
 
         Navigation.NavigateTo($"manager/access/{meetupEvent.ManagerKey}/prizes", forceLoad: true);
         return Task.CompletedTask;
     }
+
+    private Task RecoverManagerAccess()
+    {
+        recoveryError = null;
+        var managerKey = Events.GetManagerKeyForRecovery(recoveryForm.OrganizerRecoveryCode, recoveryForm.EventName);
+
+        if (managerKey is null)
+        {
+            recoveryError = "We could not match that recovery code and meetup name to the active draw.";
+            return Task.CompletedTask;
+        }
+
+        Navigation.NavigateTo($"manager/access/{managerKey}/{ResumeTarget}", forceLoad: true);
+        return Task.CompletedTask;
+    }
+
+    private Task ResumeUnsharedSetup()
+    {
+        activeEvent = Events.GetEvent();
+        if (!CanResumeUnsharedSetup || activeEvent is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        Navigation.NavigateTo($"manager/access/{activeEvent.ManagerKey}/{ResumeTarget}", forceLoad: true);
+        return Task.CompletedTask;
+    }
+
+    private static string StepClass(bool completed) => completed ? "complete" : "current";
 
     private sealed class EventSetupForm
     {
@@ -101,5 +308,16 @@
         [Required]
         [StringLength(90, MinimumLength = 2)]
         public string Location { get; set; } = string.Empty;
+    }
+
+    private sealed class ManagerRecoveryForm
+    {
+        [Required]
+        [RegularExpression("\\s*\\d[\\d\\s-]{6,}\\d\\s*", ErrorMessage = "Enter the organizer recovery code.")]
+        public string OrganizerRecoveryCode { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(90, MinimumLength = 3)]
+        public string EventName { get; set; } = string.Empty;
     }
 }
