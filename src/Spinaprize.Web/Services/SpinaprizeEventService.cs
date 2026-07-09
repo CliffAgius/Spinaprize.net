@@ -248,13 +248,6 @@ public sealed class SpinaprizeEventService
 
     public AttendeeRegistrationResult RegisterAttendee(RegisterAttendeeRequest request)
     {
-        if (!request.PhotoConsentAccepted)
-        {
-            return new AttendeeRegistrationResult(
-                RegistrationStatus.ConsentRequired,
-                "Please accept the event photo consent before entering the draw.");
-        }
-
         var name = request.Name.Trim();
         var emailAddress = request.EmailAddress.Trim();
 
@@ -288,7 +281,7 @@ public sealed class SpinaprizeEventService
                     currentEvent.ToSnapshot());
             }
 
-            var attendee = new Attendee(Guid.NewGuid(), name, emailAddress, DateTimeOffset.UtcNow, true);
+            var attendee = new Attendee(Guid.NewGuid(), name, emailAddress, DateTimeOffset.UtcNow, request.PhotoConsentAccepted);
             currentEvent.Attendees.Add(attendee);
             SaveCurrentEvent();
             registeredNewAttendee = true;

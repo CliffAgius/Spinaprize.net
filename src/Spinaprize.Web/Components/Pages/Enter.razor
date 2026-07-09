@@ -37,11 +37,12 @@
         @if (registrationResult?.Succeeded == true)
         {
             <section class="entry-confirmation" role="status">
-                <p class="eyebrow">Entry saved</p>
+                <p class="eyebrow">@(registrationResult.Status == RegistrationStatus.Registered ? "Entry saved" : "Already entered")</p>
                 <h2>@registrationResult.Message</h2>
                 @if (registrationResult.Attendee is not null)
                 {
                     <p><strong>@registrationResult.Attendee.Name</strong> is registered with <strong>@registrationResult.Attendee.EmailAddress</strong>.</p>
+                    <p>Prize winner photo permission: <strong>@(registrationResult.Attendee.PhotoConsentAccepted ? "Given" : "Not given")</strong>.</p>
                 }
                 @if (meetupEvent is not null)
                 {
@@ -74,10 +75,10 @@
             <div class="form-check">
                 <InputCheckbox id="photo-consent" class="form-check-input" @bind-Value="entryForm.PhotoConsentAccepted" />
                 <label class="form-check-label" for="photo-consent">
-                    I understand that if I win, a photo with the prize may be shared on social media.
+                    If I win, I give permission for a photo with the prize to be shared on social media.
                 </label>
             </div>
-            <ValidationMessage For="() => entryForm.PhotoConsentAccepted" />
+            <div class="form-text">Optional. You can enter the draw either way.</div>
 
             <p class="privacy-note compact">
                 The organizer controls whether the wheel shows initials, first names, or full names. Email stays manager-only and event data is deleted when the event closes.
@@ -152,7 +153,6 @@
         [EmailAddress]
         public string EmailAddress { get; set; } = string.Empty;
 
-        [Range(typeof(bool), "true", "true", ErrorMessage = "Please accept the photo consent to enter.")]
         public bool PhotoConsentAccepted { get; set; }
     }
 }

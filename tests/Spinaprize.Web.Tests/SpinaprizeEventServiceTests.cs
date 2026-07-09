@@ -69,7 +69,7 @@ public sealed class SpinaprizeEventServiceTests
     }
 
     [Fact]
-    public void RegisterAttendee_RequiresMatchingCodeAndPhotoConsent()
+    public void RegisterAttendee_RequiresMatchingCodeAndUniqueEmail()
     {
         var service = CreateReadyService(out var meetupEvent);
 
@@ -87,8 +87,8 @@ public sealed class SpinaprizeEventServiceTests
 
         var registered = service.RegisterAttendee(new RegisterAttendeeRequest(
             meetupEvent.ManualCode,
-            "Ada Lovelace",
-            "ada@example.com",
+            "Grace Hopper",
+            "grace@example.com",
             PhotoConsentAccepted: true));
 
         var duplicate = service.RegisterAttendee(new RegisterAttendeeRequest(
@@ -98,12 +98,13 @@ public sealed class SpinaprizeEventServiceTests
             PhotoConsentAccepted: true));
 
         Assert.Equal(RegistrationStatus.EventNotFound, wrongCode.Status);
-        Assert.Equal(RegistrationStatus.ConsentRequired, noConsent.Status);
+        Assert.Equal(RegistrationStatus.Registered, noConsent.Status);
+        Assert.False(noConsent.Attendee!.PhotoConsentAccepted);
         Assert.Equal(RegistrationStatus.Registered, registered.Status);
         Assert.Equal(RegistrationStatus.AlreadyRegistered, duplicate.Status);
         Assert.Contains("email address is already entered", duplicate.Message);
-        Assert.Equal(registered.Attendee!.Id, duplicate.Attendee!.Id);
-        Assert.Single(service.GetEvent()!.Attendees);
+        Assert.Equal(noConsent.Attendee.Id, duplicate.Attendee!.Id);
+        Assert.Equal(2, service.GetEvent()!.Attendees.Count);
     }
 
     [Fact]

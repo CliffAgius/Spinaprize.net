@@ -53,6 +53,10 @@
                     <strong>@activeEvent.Winners.Count</strong>
                     <span>Winner(s)</span>
                 </div>
+                <div class="status-card compact">
+                    <strong>@AttendeesWithoutPhotoPermission</strong>
+                    <span>No photo permission</span>
+                </div>
             </div>
 
             @if (HasManagerAccess)
@@ -188,6 +192,8 @@ else
     private string? recoveryError;
     private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
     private bool CanResumeUnsharedSetup => activeEvent is { Prizes.Count: 0, Attendees.Count: 0, Winners.Count: 0 };
+    private int AttendeesWithoutPhotoPermission =>
+        activeEvent?.Attendees.Count(attendee => !attendee.PhotoConsentAccepted) ?? 0;
     private string ResumeTarget => activeEvent switch
     {
         null => "prizes",

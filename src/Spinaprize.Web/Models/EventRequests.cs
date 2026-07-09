@@ -23,7 +23,6 @@ public enum RegistrationStatus
     Registered,
     AlreadyRegistered,
     EventNotFound,
-    ConsentRequired,
     InvalidDetails
 }
 

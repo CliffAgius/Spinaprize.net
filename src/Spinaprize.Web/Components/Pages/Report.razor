@@ -34,9 +34,15 @@ else
         }
         else
         {
-            <div class="status-card compact mb-3">
-                <strong>@meetupEvent.Winners.Count</strong>
-                <span>winner(s) recorded</span>
+            <div class="status-grid mb-3">
+                <div class="status-card compact">
+                    <strong>@meetupEvent.Winners.Count</strong>
+                    <span>winner(s) recorded</span>
+                </div>
+                <div class="status-card compact">
+                    <strong>@WinnersWithoutPhotoPermission</strong>
+                    <span>No photo permission</span>
+                </div>
             </div>
 
             <details class="sensitive-details">
@@ -53,6 +59,7 @@ else
                                 <th scope="col">Email</th>
                                 <th scope="col">Prize</th>
                                 <th scope="col">Sponsor</th>
+                                <th scope="col">Photo permission</th>
                                 <th scope="col">Drawn</th>
                             </tr>
                         </thead>
@@ -64,6 +71,7 @@ else
                                     <td><a href="@($"mailto:{draw.Attendee.EmailAddress}")">@draw.Attendee.EmailAddress</a></td>
                                     <td>@draw.Prize.Name</td>
                                     <td>@draw.Prize.SponsorName</td>
+                                    <td>@PhotoPermissionText(draw.Attendee)</td>
                                     <td>@draw.DrawnAt.ToLocalTime().ToString("g")</td>
                                 </tr>
                             }
@@ -122,6 +130,8 @@ else
     private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
     private string CsvFileName => $"{SanitizeFilePart(meetupEvent?.Name ?? "spinaprize")}-winners.csv";
     private string WinnersCsvDataUrl => $"data:text/csv;charset=utf-8,{Uri.EscapeDataString(BuildWinnersCsv())}";
+    private int WinnersWithoutPhotoPermission =>
+        meetupEvent?.Winners.Count(winner => !winner.Attendee.PhotoConsentAccepted) ?? 0;
     private bool CanCloseEvent =>
         deleteConfirmed
         && meetupEvent is not null
@@ -156,7 +166,7 @@ else
     private string BuildWinnersCsv()
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Winner,Email,Prize,Sponsor,Drawn");
+        builder.AppendLine("Winner,Email,Prize,Sponsor,Photo permission,Drawn");
 
         if (meetupEvent is null)
         {
@@ -170,6 +180,7 @@ else
                 .Append(Csv(draw.Attendee.EmailAddress)).Append(',')
                 .Append(Csv(draw.Prize.Name)).Append(',')
                 .Append(Csv(draw.Prize.SponsorName)).Append(',')
+                .Append(Csv(PhotoPermissionText(draw.Attendee))).Append(',')
                 .Append(Csv(draw.DrawnAt.ToLocalTime().ToString("O")))
                 .AppendLine();
         }
@@ -179,6 +190,9 @@ else
 
     private static string Csv(string value) =>
         $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
+
+    private static string PhotoPermissionText(Attendee attendee) =>
+        attendee.PhotoConsentAccepted ? "Given" : "Not given";
 
     private static string SanitizeFilePart(string value)
     {
