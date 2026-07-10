@@ -11,6 +11,7 @@
         <p class="eyebrow">Manager access</p>
         <h1 class="page-title">Organizer link required.</h1>
         <p class="lead">Use the private manager link created with the meetup draw to reveal winners.</p>
+        <a class="btn btn-primary" href="">Go to overview and recover access</a>
     </div>
 }
 else if (winner is null)
@@ -38,8 +39,15 @@ else
         </article>
 
         <div class="button-row justify-content-center mt-4">
-            <a class="btn btn-primary" href="manager/wheel">Draw next prize</a>
-            <a class="btn btn-secondary" href="manager/report">Manager report</a>
+            @if (meetupEvent?.NextPrize is null)
+            {
+                <a class="btn btn-primary" href="manager/report">View final report</a>
+            }
+            else
+            {
+                <a class="btn btn-primary" href="manager/wheel">Draw next prize</a>
+                <a class="btn btn-secondary" href="manager/report">Manager report</a>
+            }
         </div>
     </section>
 }
@@ -49,11 +57,13 @@ else
     public Guid WinnerId { get; set; }
 
     private PrizeWinner? winner;
+    private MeetupEvent? meetupEvent;
     private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
 
     protected override void OnParametersSet()
     {
         winner = Events.GetWinner(WinnerId);
+        meetupEvent = Events.GetEvent();
     }
 
 }

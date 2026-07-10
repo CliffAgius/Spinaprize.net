@@ -39,7 +39,7 @@ app.MapGet("/manager/access/{key}/{target?}", (
         {
             HttpOnly = true,
             IsEssential = true,
-            MaxAge = TimeSpan.FromHours(8),
+            MaxAge = TimeSpan.FromDays(14),
             SameSite = SameSiteMode.Lax,
             Secure = true, // Always require HTTPS
             Path = "/" // Ensure cookie is available for all paths
@@ -48,6 +48,7 @@ app.MapGet("/manager/access/{key}/{target?}", (
     var route = target switch
     {
         "share" => "share",
+        "settings" => "settings",
         "wheel" => "wheel",
         "report" => "report",
         _ => "prizes"

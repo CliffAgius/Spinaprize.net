@@ -10,7 +10,7 @@
 }
 
 <nav class="nav-menu" aria-label="Primary navigation">
-    <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Create event</NavLink>
+    <NavLink class="nav-link" href="" Match="NavLinkMatch.All">@(activeEvent is null ? "Create event" : "Overview")</NavLink>
 
     @if (activeEvent is not null && hasManagerAccess)
     {
@@ -22,6 +22,6 @@
 
     @if (activeEvent is not null)
     {
-        <NavLink class="nav-link attendee-link" href="@($"enter/{activeEvent.ManualCode}")">Attendee entry</NavLink>
+        <NavLink class="nav-link attendee-link" href="@(hasManagerAccess ? $"enter/{activeEvent.ManualCode}" : "enter")">Attendee entry</NavLink>
     }
 </nav>

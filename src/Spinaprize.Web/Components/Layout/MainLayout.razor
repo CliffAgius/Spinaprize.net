@@ -6,9 +6,14 @@
 @{
     var activeEvent = Events.GetEvent();
     var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri).Split(['?', '#'])[0].TrimEnd('/');
+    var isAttendeeEntry = relativePath.StartsWith("enter", StringComparison.OrdinalIgnoreCase);
+    var hasManagerAccess = ManagerAccess.HasManagerAccess(Events) && !isAttendeeEntry;
     var isPresentationPage = ManagerAccess.HasManagerAccess(Events)
         && (string.Equals(relativePath, "manager/wheel", StringComparison.OrdinalIgnoreCase)
             || relativePath.StartsWith("manager/winner/", StringComparison.OrdinalIgnoreCase));
+    var canOpenDrawSettings = activeEvent is { Prizes.Count: > 0 }
+        && hasManagerAccess
+        && !string.Equals(relativePath, "manager/settings", StringComparison.OrdinalIgnoreCase);
 }
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -33,7 +38,6 @@
                                 </linearGradient>
                             </defs>
                             <rect x="3" y="3" width="58" height="58" rx="18" fill="url(#spinaprize-mark-bg)" />
-                            <path d="M32 6 39 20H25L32 6Z" fill="#ffd700" stroke="#ffffff" stroke-linejoin="round" stroke-width="3" />
                             <circle cx="32" cy="34" r="21" fill="#ffffff" />
                             <path d="M32 13a21 21 0 0 1 21 21H32V13Z" fill="#ffd700" />
                             <path d="M53 34a21 21 0 0 1-21 21V34h21Z" fill="#8b5cf6" />
@@ -41,6 +45,7 @@
                             <path d="M11 34a21 21 0 0 1 21-21v21H11Z" fill="#512bd4" />
                             <circle cx="32" cy="34" r="8.5" fill="#ffffff" />
                             <circle cx="32" cy="34" r="4" fill="#512bd4" />
+                            <path d="M24 10H40L32 25Z" fill="#ffd700" stroke="#ffffff" stroke-linejoin="round" stroke-width="3" />
                             <path d="M49 10h3v3h-3zM53 14h3v3h-3zM45 14h3v3h-3z" fill="#ffffff" opacity="0.85" />
                         </svg>
                     </span>
@@ -64,14 +69,17 @@
             }
         </div>
 
-        @if (isPresentationPage)
-        {
-            <span class="presentation-pill">Presentation mode</span>
-        }
-        else
-        {
-            <NavMenu />
-        }
+        <div class="header-actions">
+            @if (isPresentationPage)
+            {
+                <span class="presentation-pill">Presentation mode</span>
+            }
+
+            @if (canOpenDrawSettings)
+            {
+                <a class="header-action" href="manager/settings">Settings</a>
+            }
+        </div>
     </header>
 
     <main id="main-content" tabindex="-1">

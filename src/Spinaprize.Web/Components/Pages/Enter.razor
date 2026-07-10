@@ -27,44 +27,65 @@
     <EditForm Model="entryForm" OnValidSubmit="RegisterAsync" FormName="attendee-entry" class="panel form-panel">
         <DataAnnotationsValidator />
 
-        @if (registrationResult is not null)
+        @if (registrationResult is not null && !registrationResult.Succeeded)
         {
-            <div class="alert @(registrationResult.Succeeded ? "alert-success" : "alert-warning")" role="status">
+            <div class="alert alert-warning" role="status">
                 @registrationResult.Message
             </div>
         }
 
-        <div>
-            <label class="form-label" for="entry-code">Meetup code</label>
-            <InputText id="entry-code" class="form-control" @bind-Value="entryForm.Code" maxlength="6" inputmode="numeric" />
-            <ValidationMessage For="() => entryForm.Code" />
-        </div>
+        @if (registrationResult?.Succeeded == true)
+        {
+            <section class="entry-confirmation" role="status">
+                <p class="eyebrow">@(registrationResult.Status == RegistrationStatus.Registered ? "Entry saved" : "Already entered")</p>
+                <h2>@registrationResult.Message</h2>
+                @if (registrationResult.Attendee is not null)
+                {
+                    <p><strong>@registrationResult.Attendee.Name</strong> is registered with <strong>@registrationResult.Attendee.EmailAddress</strong>.</p>
+                    <p>Prize winner photo permission: <strong>@(registrationResult.Attendee.PhotoConsentAccepted ? "Given" : "Not given")</strong>.</p>
+                }
+                @if (meetupEvent is not null)
+                {
+                    <p>@meetupEvent.Name · @meetupEvent.Date.ToString("D") · @meetupEvent.Location</p>
+                }
+                <button class="btn btn-secondary" type="button" @onclick="EnterAnotherPerson">Enter another person</button>
+            </section>
+        }
+        else
+        {
+            <div>
+                <label class="form-label" for="entry-code">Meetup code</label>
+                <InputText id="entry-code" class="form-control" @bind-Value="entryForm.Code" maxlength="10" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9\s-]*" aria-describedby="entry-code-help" />
+                <div id="entry-code-help" class="form-text">Six digits. Spaces or dashes are OK.</div>
+                <ValidationMessage For="() => entryForm.Code" />
+            </div>
 
-        <div>
-            <label class="form-label" for="attendee-name">Your name</label>
-            <InputText id="attendee-name" class="form-control" @bind-Value="entryForm.Name" autocomplete="name" />
-            <ValidationMessage For="() => entryForm.Name" />
-        </div>
+            <div>
+                <label class="form-label" for="attendee-name">Your name</label>
+                <InputText id="attendee-name" class="form-control" @bind-Value="entryForm.Name" autocomplete="name" />
+                <ValidationMessage For="() => entryForm.Name" />
+            </div>
 
-        <div>
-            <label class="form-label" for="attendee-email">Email address</label>
-            <InputText id="attendee-email" class="form-control" @bind-Value="entryForm.EmailAddress" autocomplete="email" inputmode="email" />
-            <ValidationMessage For="() => entryForm.EmailAddress" />
-        </div>
+            <div>
+                <label class="form-label" for="attendee-email">Email address</label>
+                <InputText id="attendee-email" class="form-control" @bind-Value="entryForm.EmailAddress" autocomplete="email" inputmode="email" />
+                <ValidationMessage For="() => entryForm.EmailAddress" />
+            </div>
 
-        <div class="form-check">
-            <InputCheckbox id="photo-consent" class="form-check-input" @bind-Value="entryForm.PhotoConsentAccepted" />
-            <label class="form-check-label" for="photo-consent">
-                I understand that if I win, a photo with the prize may be shared on social media.
-            </label>
-        </div>
-        <ValidationMessage For="() => entryForm.PhotoConsentAccepted" />
+            <div class="form-check">
+                <InputCheckbox id="photo-consent" class="form-check-input" @bind-Value="entryForm.PhotoConsentAccepted" />
+                <label class="form-check-label" for="photo-consent">
+                    If I win, I give permission for a photo with the prize to be shared on social media.
+                </label>
+            </div>
+            <div class="form-text">Optional. You can enter the draw either way.</div>
 
-        <p class="privacy-note compact">
-            The organizer controls whether the wheel shows initials, first names, or full names. Email stays manager-only and event data is deleted when the event closes.
-        </p>
+            <p class="privacy-note compact">
+                The organizer controls whether the wheel shows initials, first names, or full names. Email stays manager-only and event data is deleted when the event closes.
+            </p>
 
-        <button class="btn btn-primary" type="submit">Enter the draw</button>
+            <button class="btn btn-primary" type="submit">Enter the draw</button>
+        }
     </EditForm>
 </section>
 
@@ -80,7 +101,7 @@
     {
         if (!string.IsNullOrWhiteSpace(Code))
         {
-            entryForm.Code = Code.Trim();
+            entryForm.Code = SpinaprizeEventService.NormalizeManualCode(Code);
         }
 
         meetupEvent = Events.GetEventByManualCode(entryForm.Code);
@@ -88,6 +109,17 @@
 
     private Task RegisterAsync()
     {
+        var manualCode = SpinaprizeEventService.NormalizeManualCode(entryForm.Code);
+        if (manualCode.Length != 6)
+        {
+            registrationResult = new AttendeeRegistrationResult(
+                RegistrationStatus.InvalidDetails,
+                "Enter the six-digit meetup code shown by the organizer.");
+
+            return Task.CompletedTask;
+        }
+
+        entryForm.Code = manualCode;
         registrationResult = Events.RegisterAttendee(new RegisterAttendeeRequest(
             entryForm.Code,
             entryForm.Name,
@@ -99,10 +131,18 @@
         return Task.CompletedTask;
     }
 
+    private void EnterAnotherPerson()
+    {
+        entryForm.Name = string.Empty;
+        entryForm.EmailAddress = string.Empty;
+        entryForm.PhotoConsentAccepted = false;
+        registrationResult = null;
+    }
+
     private sealed class EntryForm
     {
         [Required]
-        [RegularExpression("\\d{6}", ErrorMessage = "Enter the six-digit meetup code.")]
+        [RegularExpression("\\s*\\d[\\d\\s-]{4,}\\d\\s*", ErrorMessage = "Enter the six-digit meetup code.")]
         public string Code { get; set; } = string.Empty;
 
         [Required]
@@ -113,7 +153,6 @@
         [EmailAddress]
         public string EmailAddress { get; set; } = string.Empty;
 
-        [Range(typeof(bool), "true", "true", ErrorMessage = "Please accept the photo consent to enter.")]
         public bool PhotoConsentAccepted { get; set; }
     }
 }

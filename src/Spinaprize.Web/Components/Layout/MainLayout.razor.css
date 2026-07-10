@@ -46,7 +46,8 @@
     width: 3rem;
 }
 
-.site-header.presentation-header .presentation-pill {
+.site-header.presentation-header .presentation-pill,
+.site-header.presentation-header .header-action {
     margin-top: 0.45rem;
     padding: 0.35rem 0.75rem;
 }
@@ -139,6 +140,32 @@
     padding: 0.45rem 0.85rem;
 }
 
+.header-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-top: 0.8rem;
+}
+
+.header-action {
+    background: #ffffff;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    color: #32105f;
+    display: inline-flex;
+    font-weight: 800;
+    padding: 0.45rem 0.85rem;
+    text-decoration: none;
+}
+
+.header-action:hover,
+.header-action:focus-visible {
+    color: #32105f;
+    outline: 3px solid #ffd700;
+    outline-offset: 2px;
+}
+
 main {
     background: linear-gradient(180deg, #f8f4ff 0%, #ffffff 55%);
     min-height: calc(100vh - 7rem);
@@ -151,9 +178,37 @@ main {
 }
 
 @media (max-width: 720px) {
+    .site-header {
+        position: static;
+    }
+
     .brand-row,
     .event-branding {
         text-align: left;
+    }
+
+    .brand-row {
+        align-items: start;
+        display: grid;
+        gap: 0.65rem;
+    }
+
+    .header-actions {
+        margin-top: 0.65rem;
+    }
+
+    .product-brand img,
+    .product-brand .brand-mark {
+        height: 3rem;
+        width: 3rem;
+    }
+
+    .event-branding {
+        max-width: 100%;
+    }
+
+    .content {
+        padding: 0.85rem;
     }
 }
 

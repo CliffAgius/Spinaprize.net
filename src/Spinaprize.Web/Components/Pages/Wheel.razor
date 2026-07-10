@@ -8,7 +8,12 @@
 
 @if (meetupEvent is null)
 {
-    <div class="alert alert-warning" role="alert">Create a meetup draw before opening the wheel.</div>
+    <div class="panel">
+        <p class="eyebrow">Draw wheel</p>
+        <h1 class="page-title">Create a meetup draw first.</h1>
+        <p class="lead">Set up the meetup and prizes, then come back to the wheel when attendees are ready.</p>
+        <a class="btn btn-primary" href="">Create meetup draw</a>
+    </div>
 }
 else if (!HasManagerAccess)
 {
@@ -16,6 +21,7 @@ else if (!HasManagerAccess)
         <p class="eyebrow">Manager access</p>
         <h1 class="page-title">Organizer link required.</h1>
         <p class="lead">Use the private manager link created with the meetup draw to run the wheel.</p>
+        <a class="btn btn-primary" href="">Go to overview and recover access</a>
     </div>
 }
 else if (meetupEvent.Prizes.Count == 0)
@@ -43,6 +49,21 @@ else if (meetupEvent.NextPrize is null)
         <a class="btn btn-primary" href="manager/report">View manager report</a>
     </div>
 }
+else if (meetupEvent.EligibleAttendees.Count == 0)
+{
+    <div class="panel">
+        <p class="eyebrow">Draw rules</p>
+        <h1 class="page-title">No eligible attendees left.</h1>
+        <p class="lead">
+            Every attendee has already won a prize. Change the draw settings if you want winners to stay eligible for the remaining prizes.
+        </p>
+        <div class="button-row mt-4">
+            <a class="btn btn-primary" href="manager/settings">Change draw settings</a>
+            <a class="btn btn-secondary" href="manager/share">Back to QR code</a>
+            <a class="btn btn-secondary" href="manager/report">Manager report</a>
+        </div>
+    </div>
+}
 else
 {
     <section class="draw-heading">
@@ -50,20 +71,21 @@ else
             <p class="eyebrow">Live draw</p>
             <h1 class="page-title">Spin the wheel.</h1>
         </div>
-        <p class="lead">@WheelDisplayDescription</p>
     </section>
 
     <div class="draw-stage">
         <section class="panel">
-            <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" style="@WheelStyle" aria-label="@WheelAriaLabel">
+            <div class="wheel-shell">
                 <span class="wheel-pointer" aria-hidden="true"></span>
-                @foreach (var segment in WheelSegments)
-                {
-                    <span class="wheel-name @(segment.Attendee.Id == selectedAttendeeId ? "selected" : null)" style="@segment.Style" title="@segment.DisplayName" aria-label="@segment.DisplayName">
-                        <span class="wheel-name-text">@segment.WheelLabel</span>
-                    </span>
-                }
-                <span class="wheel-label">@(isSpinning ? "Good luck!" : "SPIN")</span>
+                <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" style="@WheelStyle" aria-label="@WheelAriaLabel">
+                    @foreach (var segment in WheelSegments)
+                    {
+                        <span class="wheel-name @(segment.Attendee.Id == selectedAttendeeId ? "selected" : null)" style="@segment.Style" title="@segment.DisplayName" aria-label="@segment.DisplayName">
+                            <span class="wheel-name-text">@segment.WheelLabel</span>
+                        </span>
+                    }
+                    <span class="wheel-label">@(isSpinning ? "Good luck!" : "SPIN")</span>
+                </div>
             </div>
             <p class="visually-hidden" aria-live="polite">@SpinStatus</p>
         </section>
@@ -83,35 +105,39 @@ else
                 }
             </article>
 
-            <section class="display-settings">
-                <h2 id="wheel-display-heading">Names on wheel</h2>
-                <div class="name-display-toggle" role="group" aria-labelledby="wheel-display-heading">
-                    @foreach (var mode in NameDisplayModes)
-                    {
-                        <button class="@(mode == meetupEvent.WheelNameDisplayMode ? "active" : null)" type="button" @onclick="() => SetWheelNameDisplayMode(mode)">
-                            @DisplayModeLabel(mode)
-                        </button>
-                    }
-                </div>
-                <p>@DisplayModeHint</p>
+            <section class="draw-summary">
+                <strong>@meetupEvent.EligibleAttendees.Count eligible attendee(s)</strong>
+                <span>@DrawRuleSummary</span>
             </section>
-
-            <h2 class="mt-4">@WheelKeyHeading</h2>
-            <ul class="wheel-key wheel-key-@DisplayModeCssClass" aria-label="@WheelKeyAriaLabel">
-                @foreach (var attendee in meetupEvent.EligibleAttendees)
-                {
-                    <li>@attendee.GetWheelDisplayName(meetupEvent.WheelNameDisplayMode)</li>
-                }
-            </ul>
 
             @if (spinError is not null)
             {
                 <div class="alert alert-warning" role="alert">@spinError</div>
             }
 
-            <button class="btn btn-primary" type="button" @onclick="SpinAsync" disabled="@isSpinning">
-                @(isSpinning ? "Spinning..." : "Start the spin")
-            </button>
+            @if (drawArmed && !isSpinning)
+            {
+                <section class="inline-confirmation draw-confirmation" role="alert">
+                    <strong>Ready to draw @meetupEvent.NextPrize.Name?</strong>
+                    <span>This will pick one winner from @meetupEvent.EligibleAttendees.Count eligible attendee(s) and save the result.</span>
+                    <div class="button-row">
+                        <button class="btn btn-primary" type="button" @onclick="SpinAsync">Start the spin</button>
+                        <button class="btn btn-secondary" type="button" @onclick="CancelDraw">Not yet</button>
+                    </div>
+                </section>
+            }
+            else
+            {
+                <button class="btn btn-primary" type="button" @onclick="ArmDraw" disabled="@isSpinning">
+                    @(isSpinning ? "Spinning..." : $"Ready to draw {meetupEvent.NextPrize.Name}")
+                </button>
+            }
+
+            <div class="button-row mt-3">
+                <a class="btn btn-secondary" href="manager/settings">Settings</a>
+                <a class="btn btn-secondary" href="manager/share">Back to QR code</a>
+                <a class="btn btn-secondary" href="manager/report">Manager report</a>
+            </div>
         </aside>
     </div>
 }
@@ -131,6 +157,7 @@ else
 
     private MeetupEvent? meetupEvent;
     private bool isSpinning;
+    private bool drawArmed;
     private string? spinError;
     private Guid? selectedAttendeeId;
     private double spinRotationDeg;
@@ -138,7 +165,6 @@ else
         ? $"The wheel is spinning and will stop on the drawn attendee {DisplayModeNoun}."
         : "The wheel is ready to spin.";
     private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
-    private static readonly WheelNameDisplayMode[] NameDisplayModes = Enum.GetValues<WheelNameDisplayMode>();
     private string DisplayModeCssClass => meetupEvent?.WheelNameDisplayMode.ToString().ToLowerInvariant() ?? "initials";
     private string DisplayModeNoun => meetupEvent?.WheelNameDisplayMode switch
     {
@@ -147,25 +173,9 @@ else
         _ => "initials"
     };
     private string WheelAriaLabel => $"Prize wheel showing attendee {DisplayModeNoun}.";
-    private string WheelKeyHeading => meetupEvent?.WheelNameDisplayMode switch
-    {
-        WheelNameDisplayMode.FirstName => "Entered first names",
-        WheelNameDisplayMode.FullName => "Entered full names",
-        _ => "Entered initials"
-    };
-    private string WheelKeyAriaLabel => $"Attendee {DisplayModeNoun} in this draw";
-    private string WheelDisplayDescription => meetupEvent?.WheelNameDisplayMode switch
-    {
-        WheelNameDisplayMode.FirstName => "First names bring more energy while still keeping emails private.",
-        WheelNameDisplayMode.FullName => "Full names make the live draw personal. Use when your attendees are comfortable being shown.",
-        _ => "Initials keep the live draw privacy-friendly. Full winner details stay private until the reveal."
-    };
-    private string DisplayModeHint => meetupEvent?.WheelNameDisplayMode switch
-    {
-        WheelNameDisplayMode.FirstName => "Friendly and readable for most meetups.",
-        WheelNameDisplayMode.FullName => "Best for smaller groups or events where attendees expect public recognition.",
-        _ => "Best for privacy-sensitive draws and larger rooms."
-    };
+    private string DrawRuleSummary => meetupEvent?.AllowRepeatWinners == true
+        ? "Repeat winners are enabled."
+        : "Each attendee can win once.";
 
     private IReadOnlyList<WheelSegment> WheelSegments
     {
@@ -226,10 +236,19 @@ else
             return;
         }
 
+        if (!drawArmed)
+        {
+            drawArmed = true;
+            return;
+        }
+
         var attendeesBeforeDraw = meetupEvent?.EligibleAttendees.ToArray() ?? [];
         if (attendeesBeforeDraw.Length == 0)
         {
-            spinError = "The wheel needs at least one attendee who has not already won.";
+            spinError = meetupEvent?.AllowRepeatWinners == true
+                ? "The wheel needs at least one attendee."
+                : "The wheel needs at least one attendee who has not already won.";
+            drawArmed = false;
             return;
         }
 
@@ -238,7 +257,10 @@ else
 
         if (winner is null)
         {
-            spinError = "The wheel needs at least one remaining prize and one attendee who has not already won.";
+            spinError = meetupEvent?.AllowRepeatWinners == true
+                ? "The wheel needs at least one remaining prize and one attendee."
+                : "The wheel needs at least one remaining prize and one attendee who has not already won.";
+            drawArmed = false;
             meetupEvent = Events.GetEvent();
             return;
         }
@@ -250,6 +272,7 @@ else
         selectedAttendeeId = winner.Attendee.Id;
         spinRotationDeg = (360d * 7d) + (360d - winnerCenter);
         isSpinning = true;
+        drawArmed = false;
         StateHasChanged();
 
         await Task.Delay(4200);
@@ -313,19 +336,16 @@ else
     private static string CssNumber(double value) =>
         value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
-    private void SetWheelNameDisplayMode(WheelNameDisplayMode displayMode)
+    private void ArmDraw()
     {
-        meetupEvent = Events.SetWheelNameDisplayMode(displayMode) ?? meetupEvent;
-        selectedAttendeeId = null;
+        drawArmed = true;
+        spinError = null;
     }
 
-    private static string DisplayModeLabel(WheelNameDisplayMode displayMode) =>
-        displayMode switch
-        {
-            WheelNameDisplayMode.FirstName => "First names",
-            WheelNameDisplayMode.FullName => "Full names",
-            _ => "Initials"
-        };
+    private void CancelDraw()
+    {
+        drawArmed = false;
+    }
 
     private sealed record WheelSegment(Attendee Attendee, string DisplayName, string WheelLabel, string Style);
 }
