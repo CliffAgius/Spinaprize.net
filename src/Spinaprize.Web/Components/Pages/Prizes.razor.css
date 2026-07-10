@@ -1,5 +1,24 @@
 .prize-lineup-item {
+    padding-top: 2.8rem;
     position: relative;
+}
+
+.prize-order-actions {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.4rem;
+    left: 0.7rem;
+    position: absolute;
+    top: 0.7rem;
+}
+
+.prize-drag-handle {
+    color: #5a3a97;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1;
+    user-select: none;
 }
 
 .prize-icon-actions {
@@ -33,4 +52,12 @@
     color: #32105f;
     outline: 3px solid #ffd700;
     outline-offset: 2px;
+}
+
+.prize-lineup-item[draggable="true"] {
+    cursor: grab;
+}
+
+.prize-lineup-item[draggable="true"]:active {
+    cursor: grabbing;
 }

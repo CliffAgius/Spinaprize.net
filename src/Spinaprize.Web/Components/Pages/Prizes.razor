@@ -98,7 +98,13 @@ else
                         var prize = meetupEvent.Prizes[index];
                         var isEditing = editingPrizeId == prize.Id;
 
-                        <li class="prize-lineup-item">
+                        <li class="prize-lineup-item"
+                            draggable="@(!meetupEvent.HasStartedDrawing && !isEditing && pendingPrizeRemovalId != prize.Id)"
+                            @ondragstart="() => BeginPrizeDrag(prize.Id)"
+                            @ondragend="EndPrizeDrag"
+                            @ondragover:preventDefault="true"
+                            @ondrop:preventDefault="true"
+                            @ondrop="() => DropPrizeOn(prize.Id)">
                             @if (isEditing)
                             {
                                 <EditForm Model="prizeEditForm" OnValidSubmit="() => SavePrizeEditAsync(prize.Id)" FormName="@($"prize-edit-{prize.Id}")">
@@ -159,18 +165,32 @@ else
                                 }
                                 else
                                 {
-                                    <div class="prize-icon-actions">
-                                        <button class="btn prize-icon-button" type="button" @onclick="() => RequestRemovePrize(prize.Id)" disabled="@meetupEvent.HasStartedDrawing" aria-label="Remove prize" title="Remove prize">
-                                            X
+                                    <div class="prize-order-actions">
+                                        <span class="prize-drag-handle" aria-hidden="true" title="Drag this card to reorder">⋮⋮</span>
+                                        <button class="btn prize-icon-button" type="button" @onclick="() => MovePrize(prize.Id, -1)" disabled="@(meetupEvent.HasStartedDrawing || index == 0)" aria-label="Move prize up" title="Move up">
+                                            ↑
                                         </button>
+                                        <button class="btn prize-icon-button" type="button" @onclick="() => MovePrize(prize.Id, 1)" disabled="@(meetupEvent.HasStartedDrawing || index == meetupEvent.Prizes.Count - 1)" aria-label="Move prize down" title="Move down">
+                                            ↓
+                                        </button>
+                                    </div>
+
+                                    <div class="prize-icon-actions">
                                         <button class="btn prize-icon-button" type="button" @onclick="() => BeginEditPrize(prize)" disabled="@meetupEvent.HasStartedDrawing" aria-label="Edit prize" title="Edit prize">
                                             &#9998;
+                                        </button>
+                                        <button class="btn prize-icon-button" type="button" @onclick="() => RequestRemovePrize(prize.Id)" disabled="@meetupEvent.HasStartedDrawing" aria-label="Remove prize" title="Remove prize">
+                                            X
                                         </button>
                                     </div>
                                 }
 
                                 <strong>@prize.Name</strong>
                                 <span>Sponsored by @prize.SponsorName</span>
+                                @if (!string.IsNullOrWhiteSpace(prize.SponsorLogoDataUrl))
+                                {
+                                    <img class="sponsor-logo" src="@prize.SponsorLogoDataUrl" alt="@($"{prize.SponsorName} logo")" />
+                                }
                                 @if (!string.IsNullOrWhiteSpace(prize.SponsorWebsiteUrl))
                                 {
                                     <a href="@prize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@prize.SponsorWebsiteUrl</a>
@@ -178,14 +198,7 @@ else
 
                                 @if (pendingPrizeRemovalId != prize.Id)
                                 {
-                                    <div class="button-row mt-2">
-                                        <button class="btn btn-secondary" type="button" @onclick="() => MovePrize(prize.Id, -1)" disabled="@(meetupEvent.HasStartedDrawing || index == 0)">
-                                            Move up
-                                        </button>
-                                        <button class="btn btn-secondary" type="button" @onclick="() => MovePrize(prize.Id, 1)" disabled="@(meetupEvent.HasStartedDrawing || index == meetupEvent.Prizes.Count - 1)">
-                                            Move down
-                                        </button>
-                                    </div>
+                                    <span class="form-text">Drag to reorder.</span>
                                 }
                             }
                         </li>
@@ -220,6 +233,7 @@ else
     private string? editLogoError;
     private Guid? pendingPrizeRemovalId;
     private Guid? editingPrizeId;
+    private Guid? draggingPrizeId;
     private string? prizeStatusMessage;
     private bool prizeStatusIsWarning;
     private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
@@ -345,6 +359,76 @@ else
             prizeStatusIsWarning = true;
         }
 
+        RefreshEvent();
+    }
+
+    private void BeginPrizeDrag(Guid prizeId)
+    {
+        draggingPrizeId = prizeId;
+        prizeStatusMessage = null;
+    }
+
+    private void EndPrizeDrag()
+    {
+        draggingPrizeId = null;
+    }
+
+    private void DropPrizeOn(Guid targetPrizeId)
+    {
+        if (meetupEvent is null || meetupEvent.HasStartedDrawing || draggingPrizeId is null || draggingPrizeId == targetPrizeId)
+        {
+            EndPrizeDrag();
+            return;
+        }
+
+        var sourceIndex = -1;
+        var targetIndex = -1;
+        for (var index = 0; index < meetupEvent.Prizes.Count; index++)
+        {
+            var prizeId = meetupEvent.Prizes[index].Id;
+            if (prizeId == draggingPrizeId.Value)
+            {
+                sourceIndex = index;
+            }
+
+            if (prizeId == targetPrizeId)
+            {
+                targetIndex = index;
+            }
+        }
+
+        if (sourceIndex < 0 || targetIndex < 0)
+        {
+            EndPrizeDrag();
+            return;
+        }
+
+        var moved = false;
+        while (sourceIndex != targetIndex)
+        {
+            var direction = sourceIndex < targetIndex ? 1 : -1;
+            if (!Events.MovePrize(ManagerAccess.ManagerKey, draggingPrizeId.Value, direction))
+            {
+                prizeStatusMessage = "That prize could not be moved because drawing has already started or the position is fixed.";
+                prizeStatusIsWarning = true;
+                EndPrizeDrag();
+                RefreshEvent();
+                return;
+            }
+
+            sourceIndex += direction;
+            moved = true;
+        }
+
+        if (moved)
+        {
+            pendingPrizeRemovalId = null;
+            ClearEditingState();
+            prizeStatusMessage = "Prize order updated.";
+            prizeStatusIsWarning = false;
+        }
+
+        EndPrizeDrag();
         RefreshEvent();
     }
 
