@@ -49,7 +49,8 @@ else
             </div>
 
             <div class="button-row mt-4">
-                <a class="btn btn-primary" href="manager/wheel">Open draw wheel</a>
+                <button class="btn btn-primary" type="button" @onclick="StartPresentation">Present on screen</button>
+                <a class="btn btn-secondary" href="manager/wheel">Open draw wheel</a>
                 <a class="btn btn-secondary" href="@($"enter/{meetupEvent.ManualCode}")">Preview attendee entry</a>
                 <a class="btn btn-secondary" href="manager/settings">Back to settings</a>
             </div>
@@ -59,11 +60,57 @@ else
     <OrganizerAccessDetails MeetupEvent="meetupEvent" Target="share" CssClass="manager-link-card mt-4" />
 }
 
+@if (presentationMode && meetupEvent is not null)
+{
+    <div class="presentation-overlay" role="dialog" aria-modal="true" aria-label="Presentation mode">
+        <header class="presentation-header">
+            <button class="btn presentation-close-btn" type="button" @onclick="StopPresentation">✕ Close presentation</button>
+
+            <div class="presentation-header-text">
+                <p class="presentation-eyebrow">Join the prize draw</p>
+                <h1 class="presentation-event-name">
+                    @meetupEvent.Name
+                    <span class="presentation-event-meta"> · @meetupEvent.Date.ToString("D") · @meetupEvent.Location</span>
+                </h1>
+            </div>
+
+            <a class="btn btn-primary" href="manager/wheel?present=true">Open draw wheel</a>
+        </header>
+
+        <div class="presentation-body">
+            <div class="presentation-qr-section">
+                <div class="qr-code presentation-qr-code" aria-label="QR code for attendee entry">
+                    @((MarkupString)qrSvg)
+                </div>
+                <p class="presentation-scan-label">Scan to enter</p>
+                <a class="presentation-link" href="@entryLink">@entryLink</a>
+            </div>
+
+            <div class="presentation-code-section">
+                <p class="presentation-or">or type the 6-digit code</p>
+                <p class="code-display presentation-code" aria-label="Manual entry code">@meetupEvent.ManualCode</p>
+
+                <div class="presentation-attendees" role="status" aria-live="polite">
+                    <span class="live-pill">Live</span>
+                    <strong class="presentation-attendee-count">@meetupEvent.Attendees.Count attendee(s) entered</strong>
+                    <span class="presentation-prize-count">@meetupEvent.Prizes.Count prize(s) ready to draw</span>
+                </div>
+            </div>
+        </div>
+
+
+    </div>
+}
+
 @code {
     private MeetupEvent? meetupEvent;
     private string entryLink = string.Empty;
     private string qrSvg = string.Empty;
+    private bool presentationMode;
     private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
+
+    private void StartPresentation() => presentationMode = true;
+    private void StopPresentation() => presentationMode = false;
 
     protected override void OnInitialized()
     {

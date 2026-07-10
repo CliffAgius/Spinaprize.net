@@ -66,80 +66,139 @@ else if (meetupEvent.EligibleAttendees.Count == 0)
 }
 else
 {
-    <section class="draw-heading">
-        <div>
-            <p class="eyebrow">Live draw</p>
-            <h1 class="page-title">Spin the wheel.</h1>
-        </div>
-    </section>
+    @if (PresentationMode)
+    {
+        <div class="presentation-overlay" role="dialog" aria-modal="true" aria-label="Draw wheel presentation">
+            <header class="presentation-header">
+                <a class="btn presentation-close-btn" href="manager/share?present=true">✕ Back to QR code</a>
 
-    <div class="draw-stage">
-        <section class="panel">
-            <div class="wheel-shell">
-                <span class="wheel-pointer" aria-hidden="true"></span>
-                <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" style="@WheelStyle" aria-label="@WheelAriaLabel">
-                    @foreach (var segment in WheelSegments)
-                    {
-                        <span class="wheel-name @(segment.Attendee.Id == selectedAttendeeId ? "selected" : null)" style="@segment.Style" title="@segment.DisplayName" aria-label="@segment.DisplayName">
-                            <span class="wheel-name-text">@segment.WheelLabel</span>
-                        </span>
-                    }
-                    <span class="wheel-label">@(isSpinning ? "Good luck!" : "SPIN")</span>
+                <div class="presentation-header-text">
+                    <p class="presentation-eyebrow">Live draw</p>
+                    <h1 class="presentation-event-name">
+                        @meetupEvent.Name
+                        <span class="presentation-event-meta"> · @meetupEvent.Date.ToString("D") · @meetupEvent.Location</span>
+                    </h1>
                 </div>
+
+                <div></div>
+            </header>
+
+            <div class="draw-stage presentation-draw-stage">
+                <section class="panel">
+                    <div class="wheel-shell">
+                        <span class="wheel-pointer" aria-hidden="true"></span>
+                        <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" style="@WheelStyle" aria-label="@WheelAriaLabel">
+                            @foreach (var segment in WheelSegments)
+                            {
+                                <span class="wheel-name @(segment.Attendee.Id == selectedAttendeeId ? "selected" : null)" style="@segment.Style" title="@segment.DisplayName" aria-label="@segment.DisplayName">
+                                    <span class="wheel-name-text">@segment.WheelLabel</span>
+                                </span>
+                            }
+                            <span class="wheel-label">@(isSpinning ? "Good luck!" : "SPIN")</span>
+                        </div>
+                    </div>
+                    <p class="visually-hidden" aria-live="polite">@SpinStatus</p>
+                </section>
+
+                <aside class="panel draw-aside">
+                    <h2>Next prize</h2>
+                    <article class="prize-card">
+                        <strong class="prize-card-name">@meetupEvent.NextPrize.Name</strong>
+                        <div class="prize-card-sponsor">
+                            @if (meetupEvent.NextPrize.SponsorLogoDataUrl is not null)
+                            {
+                                <img class="sponsor-logo" src="@meetupEvent.NextPrize.SponsorLogoDataUrl" alt="@meetupEvent.NextPrize.SponsorName logo" />
+                            }
+                            <span class="prize-card-sponsored-by">Sponsored by @meetupEvent.NextPrize.SponsorName</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(meetupEvent.NextPrize.SponsorWebsiteUrl))
+                        {
+                            <a class="prize-card-website" href="@meetupEvent.NextPrize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@meetupEvent.NextPrize.SponsorWebsiteUrl</a>
+                        }
+                    </article>
+
+                    @if (spinError is not null)
+                    {
+                        <div class="alert alert-warning" role="alert">@spinError</div>
+                    }
+
+                    <button class="btn btn-primary btn-spin" type="button" @onclick="SpinAsync" disabled="@isSpinning">
+                        @(isSpinning ? "Spinning..." : "SPIN")
+                    </button>
+
+                    <section class="draw-summary draw-aside-footer">
+                        <strong>@meetupEvent.EligibleAttendees.Count eligible attendee(s)</strong>
+                        <span>@DrawRuleSummary</span>
+                    </section>
+                </aside>
             </div>
-            <p class="visually-hidden" aria-live="polite">@SpinStatus</p>
+        </div>
+    }
+    else
+    {
+        <section class="draw-heading">
+            <div>
+                <p class="eyebrow">Live draw</p>
+                <h1 class="page-title">Spin the wheel.</h1>
+            </div>
         </section>
 
-        <aside class="panel">
-            <h2>Next prize</h2>
-            <article class="prize-card">
-                @if (meetupEvent.NextPrize.SponsorLogoDataUrl is not null)
-                {
-                    <img class="sponsor-logo" src="@meetupEvent.NextPrize.SponsorLogoDataUrl" alt="@meetupEvent.NextPrize.SponsorName logo" />
-                }
-                <strong>@meetupEvent.NextPrize.Name</strong>
-                <span>Sponsored by @meetupEvent.NextPrize.SponsorName</span>
-                @if (!string.IsNullOrWhiteSpace(meetupEvent.NextPrize.SponsorWebsiteUrl))
-                {
-                    <a href="@meetupEvent.NextPrize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@meetupEvent.NextPrize.SponsorWebsiteUrl</a>
-                }
-            </article>
-
-            <section class="draw-summary">
-                <strong>@meetupEvent.EligibleAttendees.Count eligible attendee(s)</strong>
-                <span>@DrawRuleSummary</span>
+        <div class="draw-stage">
+            <section class="panel">
+                <div class="wheel-shell">
+                    <span class="wheel-pointer" aria-hidden="true"></span>
+                    <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" style="@WheelStyle" aria-label="@WheelAriaLabel">
+                        @foreach (var segment in WheelSegments)
+                        {
+                            <span class="wheel-name @(segment.Attendee.Id == selectedAttendeeId ? "selected" : null)" style="@segment.Style" title="@segment.DisplayName" aria-label="@segment.DisplayName">
+                                <span class="wheel-name-text">@segment.WheelLabel</span>
+                            </span>
+                        }
+                        <span class="wheel-label">@(isSpinning ? "Good luck!" : "SPIN")</span>
+                    </div>
+                </div>
+                <p class="visually-hidden" aria-live="polite">@SpinStatus</p>
             </section>
 
-            @if (spinError is not null)
-            {
-                <div class="alert alert-warning" role="alert">@spinError</div>
-            }
-
-            @if (drawArmed && !isSpinning)
-            {
-                <section class="inline-confirmation draw-confirmation" role="alert">
-                    <strong>Ready to draw @meetupEvent.NextPrize.Name?</strong>
-                    <span>This will pick one winner from @meetupEvent.EligibleAttendees.Count eligible attendee(s) and save the result.</span>
-                    <div class="button-row">
-                        <button class="btn btn-primary" type="button" @onclick="SpinAsync">Start the spin</button>
-                        <button class="btn btn-secondary" type="button" @onclick="CancelDraw">Not yet</button>
+            <aside class="panel draw-aside">
+                <h2>Next prize</h2>
+                <article class="prize-card">
+                    <strong class="prize-card-name">@meetupEvent.NextPrize.Name</strong>
+                    <div class="prize-card-sponsor">
+                        @if (meetupEvent.NextPrize.SponsorLogoDataUrl is not null)
+                        {
+                            <img class="sponsor-logo" src="@meetupEvent.NextPrize.SponsorLogoDataUrl" alt="@meetupEvent.NextPrize.SponsorName logo" />
+                        }
+                        <span class="prize-card-sponsored-by">Sponsored by @meetupEvent.NextPrize.SponsorName</span>
                     </div>
-                </section>
-            }
-            else
-            {
-                <button class="btn btn-primary" type="button" @onclick="ArmDraw" disabled="@isSpinning">
-                    @(isSpinning ? "Spinning..." : $"Ready to draw {meetupEvent.NextPrize.Name}")
-                </button>
-            }
+                    @if (!string.IsNullOrWhiteSpace(meetupEvent.NextPrize.SponsorWebsiteUrl))
+                    {
+                        <a class="prize-card-website" href="@meetupEvent.NextPrize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@meetupEvent.NextPrize.SponsorWebsiteUrl</a>
+                    }
+                </article>
 
-            <div class="button-row mt-3">
-                <a class="btn btn-secondary" href="manager/settings">Settings</a>
-                <a class="btn btn-secondary" href="manager/share">Back to QR code</a>
-                <a class="btn btn-secondary" href="manager/report">Manager report</a>
-            </div>
-        </aside>
-    </div>
+                @if (spinError is not null)
+                {
+                    <div class="alert alert-warning" role="alert">@spinError</div>
+                }
+
+                <button class="btn btn-primary btn-spin" type="button" @onclick="SpinAsync" disabled="@isSpinning">
+                    @(isSpinning ? "Spinning..." : "SPIN")
+                </button>
+
+                <section class="draw-summary draw-aside-footer">
+                    <strong>@meetupEvent.EligibleAttendees.Count eligible attendee(s)</strong>
+                    <span>@DrawRuleSummary</span>
+                </section>
+
+                <div class="button-row">
+                    <a class="btn btn-secondary" href="manager/settings">Settings</a>
+                    <a class="btn btn-secondary" href="manager/share">Back to QR code</a>
+                    <a class="btn btn-secondary" href="manager/report">Manager report</a>
+                </div>
+            </aside>
+        </div>
+    }
 }
 
 @code {
@@ -160,6 +219,9 @@ else
     private bool drawArmed;
     private string? spinError;
     private Guid? selectedAttendeeId;
+
+    [SupplyParameterFromQuery(Name = "present")]
+    private bool PresentationMode { get; set; }
     private double spinRotationDeg;
     private string SpinStatus => isSpinning
         ? $"The wheel is spinning and will stop on the drawn attendee {DisplayModeNoun}."
@@ -236,13 +298,7 @@ else
             return;
         }
 
-        if (!drawArmed)
-        {
-            drawArmed = true;
-            return;
-        }
-
-        var attendeesBeforeDraw = meetupEvent?.EligibleAttendees.ToArray() ?? [];
+        var attendeesBeforeDraw = meetupEvent?.EligibleAttendees.ToArray() ?? Array.Empty<Attendee>();
         if (attendeesBeforeDraw.Length == 0)
         {
             spinError = meetupEvent?.AllowRepeatWinners == true
@@ -278,7 +334,7 @@ else
         await Task.Delay(4200);
 
         isSpinning = false;
-        Navigation.NavigateTo($"manager/winner/{winner.Id}");
+        Navigation.NavigateTo($"manager/winner/{winner.Id}{(PresentationMode ? "?present=true" : string.Empty)}");
     }
 
     private static string LabelStyle(int index, int count, WheelNameDisplayMode displayMode, string wheelLabel)
