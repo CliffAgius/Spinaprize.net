@@ -4,13 +4,13 @@
 @inject NavigationManager Navigation
 @inject ManagerAccessState ManagerAccess
 
-<PageTitle>Create meetup draw · Spin A Prize</PageTitle>
+<PageTitle>Create event draw · Spin A Prize</PageTitle>
 
 @if (activeEvent is not null)
 {
     <section class="hero active-event-hero">
         <div>
-            <p class="eyebrow">Active meetup draw</p>
+            <p class="eyebrow">Active event draw</p>
             <h1>Pick up where you left off.</h1>
             <p class="lead">@activeEvent.Name · @activeEvent.Date.ToString("D") · @activeEvent.Location</p>
             <p class="privacy-note">
@@ -111,7 +111,7 @@
                         </div>
 
                         <div>
-                            <label class="form-label" for="recovery-name">Meetup name</label>
+                            <label class="form-label" for="recovery-name">Event name</label>
                             <InputText id="recovery-name" class="form-control" @bind-Value="recoveryForm.EventName" autocomplete="organization" />
                             <ValidationMessage For="() => recoveryForm.EventName" />
                         </div>
@@ -127,10 +127,10 @@ else
 {
     <section class="hero">
         <div>
-            <p class="eyebrow">Meetup manager setup</p>
+            <p class="eyebrow">Event manager setup</p>
             <h1>Spin up a prize draw in minutes.</h1>
             <p class="lead">
-                Create a branded meetup giveaway, collect attendee entries by QR code or six-digit code,
+                Create a branded giveaway, collect attendee entries by QR code or six-digit code,
                 then draw prize winners on a screen-friendly wheel.
             </p>
         </div>
@@ -144,8 +144,8 @@ else
             }
 
             <div>
-                <label class="form-label" for="meetup-name">Meetup name</label>
-                <InputText id="meetup-name" class="form-control" @bind-Value="setup.Name" placeholder="Community Spark Night" />
+                <label class="form-label" for="meetup-name">Event name</label>
+                <InputText id="meetup-name" class="form-control" @bind-Value="setup.Name" placeholder="Community Night" />
                 <ValidationMessage For="() => setup.Name" />
             </div>
 
@@ -157,13 +157,13 @@ else
                 </div>
                 <div>
                     <label class="form-label" for="meetup-location">Location</label>
-                    <InputText id="meetup-location" class="form-control" @bind-Value="setup.Location" placeholder="Cologne, Germany" />
+                    <InputText id="meetup-location" class="form-control" @bind-Value="setup.Location" placeholder="London, UK" />
                     <ValidationMessage For="() => setup.Location" />
                 </div>
             </div>
 
             <div>
-                <label class="form-label" for="meetup-logo">Meetup logo</label>
+                <label class="form-label" for="meetup-logo">Event logo</label>
                 <InputFile id="meetup-logo" class="form-control" OnChange="LogoSelectedAsync" accept="image/*" />
                 <div class="form-text">Used at the top of every page. Keep it below 1.5 MB.</div>
                 @if (logoError is not null)
@@ -174,10 +174,10 @@ else
 
             @if (logoDataUrl is not null)
             {
-                <img class="event-logo-preview" src="@logoDataUrl" alt="Meetup logo preview" />
+                <img class="event-logo-preview" src="@logoDataUrl" alt="Event logo preview" />
             }
 
-            <button class="btn btn-primary" type="submit">Create meetup draw</button>
+            <button class="btn btn-primary" type="submit">Create event draw</button>
         </EditForm>
     </section>
 }
