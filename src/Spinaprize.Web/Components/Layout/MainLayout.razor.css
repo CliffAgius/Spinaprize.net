@@ -42,8 +42,8 @@
 
 .site-header.presentation-header .product-brand img,
 .site-header.presentation-header .product-brand .brand-mark {
-    height: 3rem;
-    width: 3rem;
+    height: 5rem;
+    width: 5rem;
 }
 
 .site-header.presentation-header .presentation-pill,
@@ -80,11 +80,10 @@
     border: 4px solid rgba(255, 255, 255, 0.5);
     border-radius: 1rem;
     display: inline-flex;
-    height: 3.5rem;
+    height: 5rem;
     justify-content: center;
     object-fit: contain;
-    padding: 0.25rem;
-    width: 3.5rem;
+    width: 5rem;
 }
 
 .product-brand .brand-mark {
