@@ -41,7 +41,8 @@ app.MapGet("/manager/access/{key}/{target?}", (
             IsEssential = true,
             MaxAge = TimeSpan.FromDays(14),
             SameSite = SameSiteMode.Lax,
-            Secure = context.Request.IsHttps
+            Secure = true, // Always require HTTPS
+            Path = "/" // Ensure cookie is available for all paths
         });
 
     var route = target switch
