@@ -19,8 +19,8 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
 <div class="app-shell">
-    <header class="site-header @(isPresentationPage ? "presentation-header" : null)">
-        <div class="brand-row">
+    <header class="site-header @(isPresentationPage ? "site-presentation-header" : null)">
+        <div class="header-inner">
             <a class="product-brand" href="">
                 @if (activeEvent?.LogoDataUrl is not null)
                 {
@@ -32,35 +32,35 @@
                         <img src="wheellogo.png" alt="Spinaprize logo" />
                     </span>
                 }
-                <strong>Spinaprize</strong>
+                <strong>Spin A Prize</strong>
             </a>
 
             @if (activeEvent is not null)
             {
-                <div class="event-branding" aria-label="Active meetup">
+                <div class="event-branding" aria-label="Active event">
                     <span>@activeEvent.Name</span>
                     <small>@activeEvent.Date.ToString("D") · @activeEvent.Location</small>
                 </div>
             }
             else
             {
-                <div class="event-branding" aria-label="No active meetup">
+                <div class="event-branding" aria-label="No active event">
                     <span>Event giveaway draws</span>
                     <small>Make every giveaway a moment.</small>
                 </div>
             }
-        </div>
 
-        <div class="header-actions">
-            @if (isPresentationPage)
-            {
-                <span class="presentation-pill">Presentation mode</span>
-            }
+            <div class="header-actions">
+                @if (isPresentationPage)
+                {
+                    <a class="header-action" href="manager/wheel?present=true">Presentation mode</a>
+                }
 
-            @if (canOpenDrawSettings)
-            {
-                <a class="header-action" href="manager/settings">Settings</a>
-            }
+                @if (canOpenDrawSettings)
+                {
+                    <a class="header-action" href="manager/settings">Settings</a>
+                }
+            </div>
         </div>
     </header>
 
