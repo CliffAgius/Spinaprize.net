@@ -1,42 +1,27 @@
 using System.Security.Cryptography;
-using System.Text.Json;
 using Spinaprize.Web.Models;
 
 namespace Spinaprize.Web.Services;
 
 public sealed class SpinaprizeEventService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true
-    };
-
     private readonly object syncRoot = new();
-    private readonly string? storagePath;
-    private ActiveMeetupEvent? currentEvent;
+    private readonly Dictionary<string, ActiveMeetupEvent> events = new(StringComparer.OrdinalIgnoreCase);
 
     public event EventHandler? EventChanged;
 
-    public SpinaprizeEventService()
+    public MeetupEvent? GetEvent(string? managerKey)
     {
-    }
+        if (string.IsNullOrWhiteSpace(managerKey))
+        {
+            return null;
+        }
 
-    public SpinaprizeEventService(IHostEnvironment environment)
-        : this(Path.Combine(environment.ContentRootPath, "App_Data", "spinaprize-event.json"))
-    {
-    }
-
-    public SpinaprizeEventService(string? storagePath)
-    {
-        this.storagePath = storagePath;
-        currentEvent = LoadEvent(storagePath);
-    }
-
-    public MeetupEvent? GetEvent()
-    {
         lock (syncRoot)
         {
-            return currentEvent?.ToSnapshot();
+            return events.TryGetValue(managerKey, out var activeEvent)
+                ? activeEvent.ToSnapshot()
+                : null;
         }
     }
 
@@ -49,9 +34,19 @@ public sealed class SpinaprizeEventService
 
         lock (syncRoot)
         {
-            return ManualCodesMatch(currentEvent?.ManualCode, manualCode)
-                ? currentEvent?.ToSnapshot()
-                : null;
+            return events.Values
+                .FirstOrDefault(e => ManualCodesMatch(e.ManualCode, manualCode))
+                ?.ToSnapshot();
+        }
+    }
+
+    public MeetupEvent? GetEventForWinner(Guid winnerId)
+    {
+        lock (syncRoot)
+        {
+            return events.Values
+                .FirstOrDefault(e => e.Winners.Any(w => w.Id == winnerId))
+                ?.ToSnapshot();
         }
     }
 
@@ -64,7 +59,7 @@ public sealed class SpinaprizeEventService
 
         lock (syncRoot)
         {
-            return ManagerKeysMatch(currentEvent?.ManagerKey, managerKey);
+            return events.ContainsKey(managerKey);
         }
     }
 
@@ -77,14 +72,11 @@ public sealed class SpinaprizeEventService
 
         lock (syncRoot)
         {
-            if (currentEvent is null
-                || !OrganizerRecoveryCodesMatch(currentEvent.OrganizerRecoveryCode, organizerRecoveryCode)
-                || !EventNamesMatch(currentEvent.Name, eventName))
-            {
-                return null;
-            }
-
-            return currentEvent.ManagerKey;
+            return events.Values
+                .FirstOrDefault(e =>
+                    OrganizerRecoveryCodesMatch(e.OrganizerRecoveryCode, organizerRecoveryCode)
+                    && EventNamesMatch(e.Name, eventName))
+                ?.ManagerKey;
         }
     }
 
@@ -106,21 +98,15 @@ public sealed class SpinaprizeEventService
         MeetupEvent snapshot;
         lock (syncRoot)
         {
-            if (currentEvent is not null)
-            {
-                throw new InvalidOperationException("Close the active meetup event before creating another draw.");
-            }
-
-            currentEvent = activeEvent;
-            SaveCurrentEvent();
-            snapshot = currentEvent.ToSnapshot();
+            events[activeEvent.ManagerKey] = activeEvent;
+            snapshot = activeEvent.ToSnapshot();
         }
 
         NotifyEventChanged();
         return snapshot;
     }
 
-    public Prize AddPrize(AddPrizeRequest request)
+    public Prize AddPrize(string? managerKey, AddPrizeRequest request)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.SponsorName);
@@ -128,7 +114,7 @@ public sealed class SpinaprizeEventService
         Prize prize;
         lock (syncRoot)
         {
-            var activeEvent = currentEvent ?? throw new InvalidOperationException("Create a meetup event before adding prizes.");
+            var activeEvent = GetActiveEvent(managerKey);
             prize = new Prize(
                 Guid.NewGuid(),
                 request.Name.Trim(),
@@ -137,28 +123,24 @@ public sealed class SpinaprizeEventService
                 string.IsNullOrWhiteSpace(request.SponsorWebsiteUrl) ? null : request.SponsorWebsiteUrl.Trim());
 
             activeEvent.Prizes.Add(prize);
-            SaveCurrentEvent();
         }
 
         NotifyEventChanged();
         return prize;
     }
 
-    public bool RemovePrize(Guid prizeId)
+    public bool RemovePrize(string? managerKey, Guid prizeId)
     {
         var removed = false;
         lock (syncRoot)
         {
-            if (currentEvent is null || currentEvent.Winners.Any(winner => winner.Prize.Id == prizeId))
+            var activeEvent = GetActiveEvent(managerKey);
+            if (activeEvent.Winners.Any(winner => winner.Prize.Id == prizeId))
             {
                 return false;
             }
 
-            removed = currentEvent.Prizes.RemoveAll(prize => prize.Id == prizeId) > 0;
-            if (removed)
-            {
-                SaveCurrentEvent();
-            }
+            removed = activeEvent.Prizes.RemoveAll(prize => prize.Id == prizeId) > 0;
         }
 
         if (removed)
@@ -169,44 +151,30 @@ public sealed class SpinaprizeEventService
         return removed;
     }
 
-    public MeetupEvent? SetWheelNameDisplayMode(WheelNameDisplayMode displayMode)
+    public MeetupEvent? SetWheelNameDisplayMode(string? managerKey, WheelNameDisplayMode displayMode)
     {
         MeetupEvent? snapshot;
         lock (syncRoot)
         {
-            if (currentEvent is null)
-            {
-                return null;
-            }
-
-            currentEvent.WheelNameDisplayMode = displayMode;
-            SaveCurrentEvent();
-            snapshot = currentEvent.ToSnapshot();
+            var activeEvent = GetActiveEvent(managerKey);
+            activeEvent.WheelNameDisplayMode = displayMode;
+            snapshot = activeEvent.ToSnapshot();
         }
 
         NotifyEventChanged();
         return snapshot;
     }
 
-    public MeetupEvent? SetAllowRepeatWinners(bool allowRepeatWinners)
+    public MeetupEvent? SetAllowRepeatWinners(string? managerKey, bool allowRepeatWinners)
     {
         MeetupEvent? snapshot;
         var changed = false;
         lock (syncRoot)
         {
-            if (currentEvent is null)
-            {
-                return null;
-            }
-
-            changed = currentEvent.AllowRepeatWinners != allowRepeatWinners;
-            currentEvent.AllowRepeatWinners = allowRepeatWinners;
-            if (changed)
-            {
-                SaveCurrentEvent();
-            }
-
-            snapshot = currentEvent.ToSnapshot();
+            var activeEvent = GetActiveEvent(managerKey);
+            changed = activeEvent.AllowRepeatWinners != allowRepeatWinners;
+            activeEvent.AllowRepeatWinners = allowRepeatWinners;
+            snapshot = activeEvent.ToSnapshot();
         }
 
         if (changed)
@@ -217,25 +185,16 @@ public sealed class SpinaprizeEventService
         return snapshot;
     }
 
-    public MeetupEvent? MarkDrawSettingsReviewed()
+    public MeetupEvent? MarkDrawSettingsReviewed(string? managerKey)
     {
         MeetupEvent? snapshot;
         var changed = false;
         lock (syncRoot)
         {
-            if (currentEvent is null)
-            {
-                return null;
-            }
-
-            changed = !currentEvent.DrawSettingsReviewed;
-            currentEvent.DrawSettingsReviewed = true;
-            if (changed)
-            {
-                SaveCurrentEvent();
-            }
-
-            snapshot = currentEvent.ToSnapshot();
+            var activeEvent = GetActiveEvent(managerKey);
+            changed = !activeEvent.DrawSettingsReviewed;
+            activeEvent.DrawSettingsReviewed = true;
+            snapshot = activeEvent.ToSnapshot();
         }
 
         if (changed)
@@ -262,14 +221,17 @@ public sealed class SpinaprizeEventService
         var registeredNewAttendee = false;
         lock (syncRoot)
         {
-            if (currentEvent is null || !ManualCodesMatch(currentEvent.ManualCode, request.ManualCode))
+            var activeEvent = events.Values
+                .FirstOrDefault(e => ManualCodesMatch(e.ManualCode, request.ManualCode));
+
+            if (activeEvent is null)
             {
                 return new AttendeeRegistrationResult(
                     RegistrationStatus.EventNotFound,
                     "We could not find an open meetup with that six-digit code.");
             }
 
-            var existingAttendee = currentEvent.Attendees.FirstOrDefault(attendee =>
+            var existingAttendee = activeEvent.Attendees.FirstOrDefault(attendee =>
                 string.Equals(attendee.EmailAddress, emailAddress, StringComparison.OrdinalIgnoreCase));
 
             if (existingAttendee is not null)
@@ -278,19 +240,18 @@ public sealed class SpinaprizeEventService
                     RegistrationStatus.AlreadyRegistered,
                     "That email address is already entered for this prize draw.",
                     existingAttendee,
-                    currentEvent.ToSnapshot());
+                    activeEvent.ToSnapshot());
             }
 
             var attendee = new Attendee(Guid.NewGuid(), name, emailAddress, DateTimeOffset.UtcNow, request.PhotoConsentAccepted);
-            currentEvent.Attendees.Add(attendee);
-            SaveCurrentEvent();
+            activeEvent.Attendees.Add(attendee);
             registeredNewAttendee = true;
 
             result = new AttendeeRegistrationResult(
                 RegistrationStatus.Registered,
                 "You are in the draw. Good luck!",
                 attendee,
-                currentEvent.ToSnapshot());
+                activeEvent.ToSnapshot());
         }
 
         if (registeredNewAttendee)
@@ -301,18 +262,15 @@ public sealed class SpinaprizeEventService
         return result;
     }
 
-    public PrizeWinner? DrawNextWinner()
+    public PrizeWinner? DrawNextWinner(string? managerKey)
     {
         PrizeWinner? winner;
         lock (syncRoot)
         {
-            if (currentEvent is null)
-            {
-                return null;
-            }
+            var activeEvent = GetActiveEvent(managerKey);
 
-            var nextPrize = GetNextPrize(currentEvent);
-            var eligibleAttendees = GetEligibleAttendees(currentEvent);
+            var nextPrize = GetNextPrize(activeEvent);
+            var eligibleAttendees = GetEligibleAttendees(activeEvent);
 
             if (nextPrize is null || eligibleAttendees.Count == 0)
             {
@@ -321,8 +279,7 @@ public sealed class SpinaprizeEventService
 
             var attendee = eligibleAttendees[RandomNumberGenerator.GetInt32(eligibleAttendees.Count)];
             winner = new PrizeWinner(Guid.NewGuid(), nextPrize, attendee, DateTimeOffset.UtcNow);
-            currentEvent.Winners.Add(winner);
-            SaveCurrentEvent();
+            activeEvent.Winners.Add(winner);
         }
 
         NotifyEventChanged();
@@ -333,21 +290,26 @@ public sealed class SpinaprizeEventService
     {
         lock (syncRoot)
         {
-            return currentEvent?.Winners.FirstOrDefault(winner => winner.Id == winnerId);
+            return events.Values
+                .SelectMany(e => e.Winners)
+                .FirstOrDefault(w => w.Id == winnerId);
         }
     }
 
-    public void CloseEvent()
+    public void CloseEvent(string? managerKey)
     {
-        var hadEvent = false;
-        lock (syncRoot)
+        if (string.IsNullOrWhiteSpace(managerKey))
         {
-            hadEvent = currentEvent is not null;
-            currentEvent = null;
-            DeleteStoredEvent();
+            return;
         }
 
-        if (hadEvent)
+        bool removed;
+        lock (syncRoot)
+        {
+            removed = events.Remove(managerKey);
+        }
+
+        if (removed)
         {
             NotifyEventChanged();
         }
@@ -358,13 +320,19 @@ public sealed class SpinaprizeEventService
             ? string.Empty
             : string.Concat(manualCode.Where(character => character is >= '0' and <= '9'));
 
+    private ActiveMeetupEvent GetActiveEvent(string? managerKey)
+    {
+        if (string.IsNullOrWhiteSpace(managerKey) || !events.TryGetValue(managerKey, out var activeEvent))
+        {
+            throw new InvalidOperationException("No active event found for this manager key.");
+        }
+
+        return activeEvent;
+    }
+
     private static bool ManualCodesMatch(string? storedCode, string submittedCode) =>
         !string.IsNullOrWhiteSpace(storedCode)
         && string.Equals(NormalizeManualCode(storedCode), NormalizeManualCode(submittedCode), StringComparison.Ordinal);
-
-    private static bool ManagerKeysMatch(string? storedKey, string submittedKey) =>
-        !string.IsNullOrWhiteSpace(storedKey)
-        && string.Equals(storedKey, submittedKey.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static bool OrganizerRecoveryCodesMatch(string? storedCode, string submittedCode) =>
         !string.IsNullOrWhiteSpace(storedCode)
@@ -373,64 +341,8 @@ public sealed class SpinaprizeEventService
     private static bool EventNamesMatch(string storedName, string submittedName) =>
         string.Equals(NormalizeEventName(storedName), NormalizeEventName(submittedName), StringComparison.OrdinalIgnoreCase);
 
-    private static string NormalizeEventName(string value) =>
-        string.Join(' ', value.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-
-    private static string GenerateManualCode() =>
-        RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-
-    private static string GenerateManagerKey() =>
-        Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
-
-    private static string GenerateOrganizerRecoveryCode() =>
-        RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8");
-
-    private static ActiveMeetupEvent? LoadEvent(string? storagePath)
-    {
-        if (string.IsNullOrWhiteSpace(storagePath) || !File.Exists(storagePath))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var source = File.OpenRead(storagePath);
-            var snapshot = JsonSerializer.Deserialize<MeetupEvent>(source, JsonOptions)
-                ?? throw new InvalidOperationException($"The stored Spinaprize event at '{storagePath}' is empty.");
-
-            return ActiveMeetupEvent.FromSnapshot(snapshot);
-        }
-        catch (JsonException exception)
-        {
-            throw new InvalidOperationException($"The stored Spinaprize event at '{storagePath}' could not be read.", exception);
-        }
-    }
-
-    private void SaveCurrentEvent()
-    {
-        if (storagePath is null || currentEvent is null)
-        {
-            return;
-        }
-
-        var directory = Path.GetDirectoryName(storagePath);
-        if (!string.IsNullOrWhiteSpace(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        var temporaryPath = $"{storagePath}.tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(currentEvent.ToSnapshot(), JsonOptions));
-        File.Move(temporaryPath, storagePath, overwrite: true);
-    }
-
-    private void DeleteStoredEvent()
-    {
-        if (storagePath is not null && File.Exists(storagePath))
-        {
-            File.Delete(storagePath);
-        }
-    }
+    private static string NormalizeEventName(string name) =>
+        string.Concat(name.Where(c => !char.IsWhiteSpace(c)));
 
     private void NotifyEventChanged() =>
         EventChanged?.Invoke(this, EventArgs.Empty);
@@ -446,6 +358,15 @@ public sealed class SpinaprizeEventService
                 .Where(attendee => activeEvent.Winners.All(winner => winner.Attendee.Id != attendee.Id))
                 .ToArray();
 
+    private static string GenerateManualCode() =>
+        RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+
+    private static string GenerateManagerKey() =>
+        Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+
+    private static string GenerateOrganizerRecoveryCode() =>
+        RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8");
+
     private sealed class ActiveMeetupEvent(
         Guid id,
         string name,
@@ -457,58 +378,19 @@ public sealed class SpinaprizeEventService
         string organizerRecoveryCode)
     {
         public Guid Id { get; } = id;
-
         public string Name { get; } = name;
-
         public DateOnly Date { get; } = date;
-
         public string Location { get; } = location;
-
         public string? LogoDataUrl { get; } = logoDataUrl;
-
         public string ManualCode { get; } = manualCode;
-
         public string ManagerKey { get; } = managerKey;
-
         public string OrganizerRecoveryCode { get; } = organizerRecoveryCode;
-
         public WheelNameDisplayMode WheelNameDisplayMode { get; set; } = WheelNameDisplayMode.Initials;
-
         public bool AllowRepeatWinners { get; set; }
-
         public bool DrawSettingsReviewed { get; set; }
-
         public List<Prize> Prizes { get; } = [];
-
         public List<Attendee> Attendees { get; } = [];
-
         public List<PrizeWinner> Winners { get; } = [];
-
-        public static ActiveMeetupEvent FromSnapshot(MeetupEvent snapshot)
-        {
-            var activeEvent = new ActiveMeetupEvent(
-                snapshot.Id,
-                snapshot.Name,
-                snapshot.Date,
-                snapshot.Location,
-                snapshot.LogoDataUrl,
-                snapshot.ManualCode,
-                snapshot.ManagerKey,
-                string.IsNullOrWhiteSpace(snapshot.OrganizerRecoveryCode)
-                    ? GenerateOrganizerRecoveryCode()
-                    : snapshot.OrganizerRecoveryCode)
-            {
-                WheelNameDisplayMode = snapshot.WheelNameDisplayMode,
-                AllowRepeatWinners = snapshot.AllowRepeatWinners,
-                DrawSettingsReviewed = snapshot.DrawSettingsReviewed
-            };
-
-            activeEvent.Prizes.AddRange(snapshot.Prizes);
-            activeEvent.Attendees.AddRange(snapshot.Attendees);
-            activeEvent.Winners.AddRange(snapshot.Winners);
-
-            return activeEvent;
-        }
 
         public MeetupEvent ToSnapshot() =>
             new(

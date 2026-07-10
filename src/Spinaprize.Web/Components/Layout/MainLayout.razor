@@ -4,7 +4,7 @@
 @inject NavigationManager Navigation
 
 @{
-    var activeEvent = Events.GetEvent();
+    var activeEvent = Events.GetEvent(ManagerAccess.ManagerKey);
     var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri).Split(['?', '#'])[0].TrimEnd('/');
     var isAttendeeEntry = relativePath.StartsWith("enter", StringComparison.OrdinalIgnoreCase);
     var hasManagerAccess = ManagerAccess.HasManagerAccess(Events) && !isAttendeeEntry;

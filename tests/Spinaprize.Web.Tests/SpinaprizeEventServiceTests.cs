@@ -24,28 +24,21 @@ public sealed class SpinaprizeEventServiceTests
         Assert.Equal(WheelNameDisplayMode.Initials, meetupEvent.WheelNameDisplayMode);
         Assert.False(meetupEvent.AllowRepeatWinners);
         Assert.False(meetupEvent.DrawSettingsReviewed);
-        Assert.Equal(meetupEvent.ManualCode, service.GetEvent()?.ManualCode);
+        Assert.Equal(meetupEvent.ManualCode, service.GetEvent(meetupEvent.ManagerKey)?.ManualCode);
         Assert.True(service.IsManagerKeyValid(meetupEvent.ManagerKey));
         Assert.False(service.IsManagerKeyValid("not-the-manager"));
     }
 
     [Fact]
-    public void CreateEvent_RequiresClosingActiveEventBeforeStartingAnother()
+    public void CreateEvent_AllowsMultipleConcurrentEventsFromDifferentOrganizers()
     {
         var service = new SpinaprizeEventService();
-        service.CreateEvent(new CreateMeetupEventRequest(
-            "MAUIDay Cologne",
-            new DateOnly(2026, 10, 23),
-            "Cologne",
-            LogoDataUrl: null));
+        var first = service.CreateEvent(new CreateMeetupEventRequest("MAUIDay Cologne", new DateOnly(2026, 10, 23), "Cologne", LogoDataUrl: null));
+        var second = service.CreateEvent(new CreateMeetupEventRequest("Another meetup", new DateOnly(2026, 11, 1), "Amsterdam", LogoDataUrl: null));
 
-        var exception = Assert.Throws<InvalidOperationException>(() => service.CreateEvent(new CreateMeetupEventRequest(
-            "Another meetup",
-            new DateOnly(2026, 11, 1),
-            "Amsterdam",
-            LogoDataUrl: null)));
-
-        Assert.Contains("Close the active meetup event", exception.Message);
+        Assert.NotEqual(first.ManagerKey, second.ManagerKey);
+        Assert.NotNull(service.GetEvent(first.ManagerKey));
+        Assert.NotNull(service.GetEvent(second.ManagerKey));
     }
 
     [Fact]
@@ -104,7 +97,7 @@ public sealed class SpinaprizeEventServiceTests
         Assert.Equal(RegistrationStatus.AlreadyRegistered, duplicate.Status);
         Assert.Contains("email address is already entered", duplicate.Message);
         Assert.Equal(noConsent.Attendee.Id, duplicate.Attendee!.Id);
-        Assert.Equal(2, service.GetEvent()!.Attendees.Count);
+        Assert.Equal(2, service.GetEvent(meetupEvent.ManagerKey)!.Attendees.Count);
     }
 
     [Fact]
@@ -130,15 +123,15 @@ public sealed class SpinaprizeEventServiceTests
         service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
         service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Grace Hopper", "grace@example.com", true));
 
-        var firstWinner = service.DrawNextWinner();
-        var secondWinner = service.DrawNextWinner();
-        var noMoreEligibleAttendees = service.DrawNextWinner();
+        var firstWinner = service.DrawNextWinner(meetupEvent.ManagerKey);
+        var secondWinner = service.DrawNextWinner(meetupEvent.ManagerKey);
+        var noMoreEligibleAttendees = service.DrawNextWinner(meetupEvent.ManagerKey);
 
         Assert.NotNull(firstWinner);
         Assert.NotNull(secondWinner);
         Assert.Null(noMoreEligibleAttendees);
         Assert.NotEqual(firstWinner.Attendee.Id, secondWinner.Attendee.Id);
-        Assert.Equal(["Sticker pack", "Book"], service.GetEvent()!.Winners.Select(winner => winner.Prize.Name));
+        Assert.Equal(["Sticker pack", "Book"], service.GetEvent(meetupEvent.ManagerKey)!.Winners.Select(winner => winner.Prize.Name));
     }
 
     [Fact]
@@ -147,61 +140,61 @@ public sealed class SpinaprizeEventServiceTests
         var service = CreateReadyService(out var meetupEvent);
         service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
 
-        var firstWinner = service.DrawNextWinner();
-        var noMoreEligibleAttendees = service.DrawNextWinner();
+        var firstWinner = service.DrawNextWinner(meetupEvent.ManagerKey);
+        var noMoreEligibleAttendees = service.DrawNextWinner(meetupEvent.ManagerKey);
 
         Assert.NotNull(firstWinner);
         Assert.Null(noMoreEligibleAttendees);
-        Assert.Single(service.GetEvent()!.Winners);
+        Assert.Single(service.GetEvent(meetupEvent.ManagerKey)!.Winners);
     }
 
     [Fact]
     public void DrawNextWinner_AllowsRepeatWinnersWhenEnabled()
     {
         var service = CreateReadyService(out var meetupEvent);
-        service.SetAllowRepeatWinners(true);
+        service.SetAllowRepeatWinners(meetupEvent.ManagerKey, true);
         service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
 
-        var firstWinner = service.DrawNextWinner();
-        var secondWinner = service.DrawNextWinner();
+        var firstWinner = service.DrawNextWinner(meetupEvent.ManagerKey);
+        var secondWinner = service.DrawNextWinner(meetupEvent.ManagerKey);
 
         Assert.NotNull(firstWinner);
         Assert.NotNull(secondWinner);
         Assert.Equal(firstWinner.Attendee.Id, secondWinner.Attendee.Id);
-        Assert.Equal(["Sticker pack", "Book"], service.GetEvent()!.Winners.Select(winner => winner.Prize.Name));
+        Assert.Equal(["Sticker pack", "Book"], service.GetEvent(meetupEvent.ManagerKey)!.Winners.Select(winner => winner.Prize.Name));
     }
 
     [Fact]
     public void SetWheelNameDisplayMode_UpdatesActiveEventDisplayMode()
     {
-        var service = CreateReadyService(out _);
+        var service = CreateReadyService(out var meetupEvent);
 
-        var updatedEvent = service.SetWheelNameDisplayMode(WheelNameDisplayMode.FullName);
+        var updatedEvent = service.SetWheelNameDisplayMode(meetupEvent.ManagerKey, WheelNameDisplayMode.FullName);
 
         Assert.Equal(WheelNameDisplayMode.FullName, updatedEvent!.WheelNameDisplayMode);
-        Assert.Equal(WheelNameDisplayMode.FullName, service.GetEvent()!.WheelNameDisplayMode);
+        Assert.Equal(WheelNameDisplayMode.FullName, service.GetEvent(meetupEvent.ManagerKey)!.WheelNameDisplayMode);
     }
 
     [Fact]
     public void SetAllowRepeatWinners_UpdatesActiveEventEligibilityMode()
     {
-        var service = CreateReadyService(out _);
+        var service = CreateReadyService(out var meetupEvent);
 
-        var updatedEvent = service.SetAllowRepeatWinners(true);
+        var updatedEvent = service.SetAllowRepeatWinners(meetupEvent.ManagerKey, true);
 
         Assert.True(updatedEvent!.AllowRepeatWinners);
-        Assert.True(service.GetEvent()!.AllowRepeatWinners);
+        Assert.True(service.GetEvent(meetupEvent.ManagerKey)!.AllowRepeatWinners);
     }
 
     [Fact]
     public void MarkDrawSettingsReviewed_PersistsWizardProgress()
     {
-        var service = CreateReadyService(out _);
+        var service = CreateReadyService(out var meetupEvent);
 
-        var updatedEvent = service.MarkDrawSettingsReviewed();
+        var updatedEvent = service.MarkDrawSettingsReviewed(meetupEvent.ManagerKey);
 
         Assert.True(updatedEvent!.DrawSettingsReviewed);
-        Assert.True(service.GetEvent()!.DrawSettingsReviewed);
+        Assert.True(service.GetEvent(meetupEvent.ManagerKey)!.DrawSettingsReviewed);
     }
 
     [Fact]
@@ -230,55 +223,11 @@ public sealed class SpinaprizeEventServiceTests
     [Fact]
     public void CloseEvent_DeletesActiveEventData()
     {
-        var service = CreateReadyService(out _);
+        var service = CreateReadyService(out var meetupEvent);
 
-        service.CloseEvent();
+        service.CloseEvent(meetupEvent.ManagerKey);
 
-        Assert.Null(service.GetEvent());
-    }
-
-    [Fact]
-    public void PersistentService_RestoresActiveEventAndDeletesStorageOnClose()
-    {
-        var storagePath = Path.Combine(Path.GetTempPath(), $"spinaprize-{Guid.NewGuid():N}.json");
-
-        try
-        {
-            var service = new SpinaprizeEventService(storagePath);
-            var meetupEvent = service.CreateEvent(new CreateMeetupEventRequest(
-                "MAUIDay Cologne",
-                new DateOnly(2026, 10, 23),
-                "Cologne",
-                LogoDataUrl: null));
-            service.AddPrize(new AddPrizeRequest("Sticker pack", "Contoso", null, "https://example.com"));
-            service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
-            service.SetAllowRepeatWinners(true);
-            service.MarkDrawSettingsReviewed();
-            service.DrawNextWinner();
-
-            var restoredService = new SpinaprizeEventService(storagePath);
-            var restoredEvent = restoredService.GetEvent();
-
-            Assert.NotNull(restoredEvent);
-            Assert.Equal(meetupEvent.Id, restoredEvent.Id);
-            Assert.Single(restoredEvent.Prizes);
-            Assert.Single(restoredEvent.Attendees);
-            Assert.Single(restoredEvent.Winners);
-            Assert.True(restoredEvent.AllowRepeatWinners);
-            Assert.True(restoredEvent.DrawSettingsReviewed);
-            Assert.True(restoredService.IsManagerKeyValid(meetupEvent.ManagerKey));
-
-            restoredService.CloseEvent();
-
-            Assert.False(File.Exists(storagePath));
-        }
-        finally
-        {
-            if (File.Exists(storagePath))
-            {
-                File.Delete(storagePath);
-            }
-        }
+        Assert.Null(service.GetEvent(meetupEvent.ManagerKey));
     }
 
     private static SpinaprizeEventService CreateReadyService(out MeetupEvent meetupEvent)
@@ -290,8 +239,8 @@ public sealed class SpinaprizeEventServiceTests
             "Cologne",
             LogoDataUrl: null));
 
-        service.AddPrize(new AddPrizeRequest("Sticker pack", "Contoso", null, "https://example.com"));
-        service.AddPrize(new AddPrizeRequest("Book", "Fabrikam", null, "https://fabrikam.example"));
+        service.AddPrize(meetupEvent.ManagerKey, new AddPrizeRequest("Sticker pack", "Contoso", null, "https://example.com"));
+        service.AddPrize(meetupEvent.ManagerKey, new AddPrizeRequest("Book", "Fabrikam", null, "https://fabrikam.example"));
 
         return service;
     }

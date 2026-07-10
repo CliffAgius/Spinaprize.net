@@ -108,22 +108,22 @@ else
 
     protected override void OnParametersSet()
     {
-        meetupEvent = Events.GetEvent();
+        meetupEvent = Events.GetEvent(ManagerAccess.ManagerKey);
     }
 
     private void SetWheelNameDisplayMode(WheelNameDisplayMode displayMode)
     {
-        meetupEvent = Events.SetWheelNameDisplayMode(displayMode) ?? meetupEvent;
+        meetupEvent = Events.SetWheelNameDisplayMode(ManagerAccess.ManagerKey, displayMode) ?? meetupEvent;
     }
 
     private void SetAllowRepeatWinners(ChangeEventArgs args)
     {
-        meetupEvent = Events.SetAllowRepeatWinners(args.Value is true) ?? meetupEvent;
+        meetupEvent = Events.SetAllowRepeatWinners(ManagerAccess.ManagerKey, args.Value is true) ?? meetupEvent;
     }
 
     private void ContinueToShare()
     {
-        meetupEvent = Events.MarkDrawSettingsReviewed() ?? meetupEvent;
+        meetupEvent = Events.MarkDrawSettingsReviewed(ManagerAccess.ManagerKey) ?? meetupEvent;
         Navigation.NavigateTo("manager/share");
     }
 

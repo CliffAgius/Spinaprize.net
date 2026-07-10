@@ -225,7 +225,7 @@ else
 
     protected override void OnParametersSet()
     {
-        activeEvent = Events.GetEvent();
+        activeEvent = Events.GetEvent(ManagerAccess.ManagerKey);
     }
 
     private async Task LogoSelectedAsync(InputFileChangeEventArgs args)
@@ -246,10 +246,10 @@ else
 
     private Task CreateEventAsync()
     {
-        activeEvent = Events.GetEvent();
+        activeEvent = Events.GetEvent(ManagerAccess.ManagerKey);
         if (activeEvent is not null)
         {
-            createError = "An active draw already exists. Resume it or close it from the manager report before creating another draw.";
+            createError = "You already have an active draw. Resume it or close it from the manager report.";
             return Task.CompletedTask;
         }
 
@@ -264,7 +264,7 @@ else
         }
         catch (InvalidOperationException exception)
         {
-            activeEvent = Events.GetEvent();
+            activeEvent = Events.GetEvent(ManagerAccess.ManagerKey);
             createError = exception.Message;
             return Task.CompletedTask;
         }
@@ -290,7 +290,7 @@ else
 
     private Task ResumeUnsharedSetup()
     {
-        activeEvent = Events.GetEvent();
+        activeEvent = Events.GetEvent(ManagerAccess.ManagerKey);
         if (!CanResumeUnsharedSetup || activeEvent is null)
         {
             return Task.CompletedTask;

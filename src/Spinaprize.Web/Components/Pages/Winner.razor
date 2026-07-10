@@ -63,7 +63,7 @@ else
     protected override void OnParametersSet()
     {
         winner = Events.GetWinner(WinnerId);
-        meetupEvent = Events.GetEvent();
+        meetupEvent = Events.GetEventForWinner(WinnerId);
     }
 
 }

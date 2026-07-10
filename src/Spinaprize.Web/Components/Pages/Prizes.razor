@@ -151,7 +151,7 @@ else
 
     private void RefreshEvent()
     {
-        meetupEvent = Events.GetEvent();
+        meetupEvent = Events.GetEvent(ManagerAccess.ManagerKey);
     }
 
     private async Task SponsorLogoSelectedAsync(InputFileChangeEventArgs args)
@@ -171,7 +171,7 @@ else
 
     private Task AddPrizeAsync()
     {
-        Events.AddPrize(new AddPrizeRequest(
+        Events.AddPrize(ManagerAccess.ManagerKey, new AddPrizeRequest(
             prizeForm.Name,
             prizeForm.SponsorName,
             sponsorLogoDataUrl,
@@ -200,7 +200,7 @@ else
 
     private void ConfirmRemovePrize(Guid prizeId)
     {
-        var removed = Events.RemovePrize(prizeId);
+        var removed = Events.RemovePrize(ManagerAccess.ManagerKey, prizeId);
         pendingPrizeRemovalId = null;
         prizeStatusMessage = removed
             ? "Prize removed from the lineup."

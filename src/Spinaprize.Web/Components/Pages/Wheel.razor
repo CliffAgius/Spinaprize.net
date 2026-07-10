@@ -226,7 +226,7 @@ else
 
     protected override void OnParametersSet()
     {
-        meetupEvent = Events.GetEvent();
+        meetupEvent = Events.GetEvent(ManagerAccess.ManagerKey);
     }
 
     private async Task SpinAsync()
@@ -253,7 +253,7 @@ else
         }
 
         spinError = null;
-        var winner = Events.DrawNextWinner();
+        var winner = Events.DrawNextWinner(ManagerAccess.ManagerKey);
 
         if (winner is null)
         {
@@ -261,7 +261,7 @@ else
                 ? "The wheel needs at least one remaining prize and one attendee."
                 : "The wheel needs at least one remaining prize and one attendee who has not already won.";
             drawArmed = false;
-            meetupEvent = Events.GetEvent();
+            meetupEvent = Events.GetEvent(ManagerAccess.ManagerKey);
             return;
         }
 

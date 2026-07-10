@@ -77,7 +77,7 @@ else
 
     private void RefreshEvent()
     {
-        meetupEvent = Events.GetEvent();
+        meetupEvent = Events.GetEvent(ManagerAccess.ManagerKey);
 
         if (meetupEvent is null)
         {

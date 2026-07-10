@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Spinaprize.Web.Components;
 using Spinaprize.Web.Services;
 
@@ -14,6 +15,15 @@ builder.Services.AddScoped<ManagerAccessState>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+// Trust proxy headers from Cloudflare / Azure front-end
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+};
+forwardedHeadersOptions.KnownIPNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);

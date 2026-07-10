@@ -142,7 +142,7 @@ else
 
     protected override void OnParametersSet()
     {
-        meetupEvent = Events.GetEvent();
+        meetupEvent = Events.GetEvent(ManagerAccess.ManagerKey);
     }
 
     private void RequestClose()
@@ -159,7 +159,7 @@ else
             return;
         }
 
-        Events.CloseEvent();
+        Events.CloseEvent(ManagerAccess.ManagerKey);
         Navigation.NavigateTo("");
     }
 
