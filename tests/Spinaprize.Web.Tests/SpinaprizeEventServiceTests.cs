@@ -165,6 +165,96 @@ public sealed class SpinaprizeEventServiceTests
     }
 
     [Fact]
+    public void UpdatePrize_UpdatesPrizeDetailsBeforeDrawStarts()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        var originalPrize = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[0];
+
+        var updated = service.UpdatePrize(
+            meetupEvent.ManagerKey,
+            originalPrize.Id,
+            new UpdatePrizeRequest("Laptop", "Northwind", "data:image/png;base64,abc", "https://northwind.example"));
+
+        var updatedPrize = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[0];
+        Assert.True(updated);
+        Assert.Equal("Laptop", updatedPrize.Name);
+        Assert.Equal("Northwind", updatedPrize.SponsorName);
+        Assert.Equal("data:image/png;base64,abc", updatedPrize.SponsorLogoDataUrl);
+        Assert.Equal("https://northwind.example", updatedPrize.SponsorWebsiteUrl);
+    }
+
+    [Fact]
+    public void UpdatePrize_ReturnsFalseAfterDrawStarts()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
+        _ = service.DrawNextWinner(meetupEvent.ManagerKey);
+
+        var prize = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[0];
+        var updated = service.UpdatePrize(
+            meetupEvent.ManagerKey,
+            prize.Id,
+            new UpdatePrizeRequest("Updated", "Contoso", null, null));
+
+        Assert.False(updated);
+        Assert.Equal("Sticker pack", service.GetEvent(meetupEvent.ManagerKey)!.Prizes[0].Name);
+    }
+
+    [Fact]
+    public void MovePrize_ReordersPrizeLineupBeforeDrawStarts()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        var secondPrizeId = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[1].Id;
+
+        var moved = service.MovePrize(meetupEvent.ManagerKey, secondPrizeId, -1);
+
+        Assert.True(moved);
+        Assert.Equal(["Book", "Sticker pack"], service.GetEvent(meetupEvent.ManagerKey)!.Prizes.Select(prize => prize.Name));
+    }
+
+    [Fact]
+    public void MovePrize_ReturnsFalseWhenTargetPositionIsOutOfRange()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        var prizes = service.GetEvent(meetupEvent.ManagerKey)!.Prizes;
+
+        var firstPrizeUp = service.MovePrize(meetupEvent.ManagerKey, prizes[0].Id, -1);
+        var lastPrizeDown = service.MovePrize(meetupEvent.ManagerKey, prizes[^1].Id, 1);
+
+        Assert.False(firstPrizeUp);
+        Assert.False(lastPrizeDown);
+        Assert.Equal(["Sticker pack", "Book"], service.GetEvent(meetupEvent.ManagerKey)!.Prizes.Select(prize => prize.Name));
+    }
+
+    [Fact]
+    public void MovePrize_ReturnsFalseAfterDrawStarts()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
+        _ = service.DrawNextWinner(meetupEvent.ManagerKey);
+
+        var secondPrizeId = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[1].Id;
+        var moved = service.MovePrize(meetupEvent.ManagerKey, secondPrizeId, -1);
+
+        Assert.False(moved);
+        Assert.Equal(["Sticker pack", "Book"], service.GetEvent(meetupEvent.ManagerKey)!.Prizes.Select(prize => prize.Name));
+    }
+
+    [Fact]
+    public void RemovePrize_ReturnsFalseAfterDrawStarts()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
+        _ = service.DrawNextWinner(meetupEvent.ManagerKey);
+
+        var secondPrizeId = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[1].Id;
+        var removed = service.RemovePrize(meetupEvent.ManagerKey, secondPrizeId);
+
+        Assert.False(removed);
+        Assert.Equal(2, service.GetEvent(meetupEvent.ManagerKey)!.Prizes.Count);
+    }
+
+    [Fact]
     public void SetWheelNameDisplayMode_UpdatesActiveEventDisplayMode()
     {
         var service = CreateReadyService(out var meetupEvent);

@@ -81,6 +81,11 @@ else
 
         <section class="panel">
             <h2>Prize lineup</h2>
+            @if (meetupEvent.HasStartedDrawing)
+            {
+                <p class="lead">Lineup changes are locked after the first winner is drawn.</p>
+            }
+
             @if (meetupEvent.Prizes.Count == 0)
             {
                 <p class="lead">No prizes yet. Add the first one to unlock the attendee QR code.</p>
@@ -88,30 +93,97 @@ else
             else
             {
                 <ol class="summary-list">
-                    @foreach (var prize in meetupEvent.Prizes)
+                    @for (var index = 0; index < meetupEvent.Prizes.Count; index++)
                     {
+                        var prize = meetupEvent.Prizes[index];
+                        var isEditing = editingPrizeId == prize.Id;
+
                         <li>
-                            <strong>@prize.Name</strong>
-                            <span>Sponsored by @prize.SponsorName</span>
-                            @if (!string.IsNullOrWhiteSpace(prize.SponsorWebsiteUrl))
+                            @if (isEditing)
                             {
-                                <a href="@prize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@prize.SponsorWebsiteUrl</a>
-                            }
-                            @if (pendingPrizeRemovalId == prize.Id)
-                            {
-                                <div class="inline-confirmation" role="alert">
-                                    <span>Remove this prize from the lineup?</span>
-                                    <div class="button-row">
-                                        <button class="btn btn-danger" type="button" @onclick="() => ConfirmRemovePrize(prize.Id)">Yes, remove it</button>
-                                        <button class="btn btn-secondary" type="button" @onclick="CancelRemovePrize">Keep prize</button>
+                                <EditForm Model="prizeEditForm" OnValidSubmit="() => SavePrizeEditAsync(prize.Id)" FormName="@($"prize-edit-{prize.Id}")">
+                                    <DataAnnotationsValidator />
+
+                                    <div>
+                                        <label class="form-label" for="@($"edit-prize-name-{prize.Id}")">Prize</label>
+                                        <InputText id="@($"edit-prize-name-{prize.Id}")" class="form-control" @bind-Value="prizeEditForm.Name" />
+                                        <ValidationMessage For="() => prizeEditForm.Name" />
                                     </div>
-                                </div>
+
+                                    <div class="grid two mt-2">
+                                        <div>
+                                            <label class="form-label" for="@($"edit-sponsor-name-{prize.Id}")">Sponsor</label>
+                                            <InputText id="@($"edit-sponsor-name-{prize.Id}")" class="form-control" @bind-Value="prizeEditForm.SponsorName" />
+                                            <ValidationMessage For="() => prizeEditForm.SponsorName" />
+                                        </div>
+
+                                        <div>
+                                            <label class="form-label" for="@($"edit-sponsor-website-{prize.Id}")">Sponsor website</label>
+                                            <InputText id="@($"edit-sponsor-website-{prize.Id}")" class="form-control" @bind-Value="prizeEditForm.SponsorWebsiteUrl" />
+                                            <ValidationMessage For="() => prizeEditForm.SponsorWebsiteUrl" />
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-2">
+                                        <label class="form-label" for="@($"edit-sponsor-logo-{prize.Id}")">Sponsor logo</label>
+                                        <InputFile id="@($"edit-sponsor-logo-{prize.Id}")" class="form-control" OnChange="EditSponsorLogoSelectedAsync" accept="image/*" />
+                                        <div class="form-text">Optional. Keep it below 1.5 MB.</div>
+                                        @if (editLogoError is not null)
+                                        {
+                                            <div class="field-error" role="alert">@editLogoError</div>
+                                        }
+                                    </div>
+
+                                    @if (editSponsorLogoDataUrl is not null)
+                                    {
+                                        <img class="sponsor-logo mt-2" src="@editSponsorLogoDataUrl" alt="Edited sponsor logo preview" />
+                                    }
+
+                                    <div class="button-row mt-2">
+                                        <button class="btn btn-primary" type="submit">Save changes</button>
+                                        <button class="btn btn-secondary" type="button" @onclick="CancelEditPrize">Cancel</button>
+                                    </div>
+                                </EditForm>
                             }
                             else
                             {
-                                <button class="btn btn-secondary" type="button" @onclick="() => RequestRemovePrize(prize.Id)" disabled="@meetupEvent.HasStartedDrawing">
-                                    @(meetupEvent.HasStartedDrawing ? "Locked after draw" : "Remove")
-                                </button>
+                                <strong>@prize.Name</strong>
+                                <span>Sponsored by @prize.SponsorName</span>
+                                @if (!string.IsNullOrWhiteSpace(prize.SponsorWebsiteUrl))
+                                {
+                                    <a href="@prize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@prize.SponsorWebsiteUrl</a>
+                                }
+                            }
+
+                            @if (!isEditing)
+                            {
+                                @if (pendingPrizeRemovalId == prize.Id)
+                                {
+                                    <div class="inline-confirmation" role="alert">
+                                        <span>Remove this prize from the lineup?</span>
+                                        <div class="button-row">
+                                            <button class="btn btn-danger" type="button" @onclick="() => ConfirmRemovePrize(prize.Id)">Yes, remove it</button>
+                                            <button class="btn btn-secondary" type="button" @onclick="CancelRemovePrize">Keep prize</button>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="button-row mt-2">
+                                        <button class="btn btn-secondary" type="button" @onclick="() => BeginEditPrize(prize)" disabled="@meetupEvent.HasStartedDrawing">
+                                            @(meetupEvent.HasStartedDrawing ? "Locked after draw" : "Edit")
+                                        </button>
+                                        <button class="btn btn-secondary" type="button" @onclick="() => MovePrize(prize.Id, -1)" disabled="@(meetupEvent.HasStartedDrawing || index == 0)">
+                                            Move up
+                                        </button>
+                                        <button class="btn btn-secondary" type="button" @onclick="() => MovePrize(prize.Id, 1)" disabled="@(meetupEvent.HasStartedDrawing || index == meetupEvent.Prizes.Count - 1)">
+                                            Move down
+                                        </button>
+                                        <button class="btn btn-secondary" type="button" @onclick="() => RequestRemovePrize(prize.Id)" disabled="@meetupEvent.HasStartedDrawing">
+                                            @(meetupEvent.HasStartedDrawing ? "Locked after draw" : "Remove")
+                                        </button>
+                                    </div>
+                                }
                             }
                         </li>
                     }
@@ -127,7 +199,7 @@ else
                 {
                     <a class="btn btn-primary" href="manager/settings">Continue to draw settings</a>
                 }
-               <a class="btn btn-secondary" href="">Organizer overview</a>
+                <a class="btn btn-secondary" href="">Organizer overview</a>
             </div>
         </section>
     </div>
@@ -138,12 +210,17 @@ else
 @code {
     private MeetupEvent? meetupEvent;
     private PrizeSetupForm prizeForm = new();
+    private PrizeEditForm prizeEditForm = new();
     private string? sponsorLogoDataUrl;
+    private string? editSponsorLogoDataUrl;
     private string? logoError;
+    private string? editLogoError;
     private Guid? pendingPrizeRemovalId;
+    private Guid? editingPrizeId;
     private string? prizeStatusMessage;
     private bool prizeStatusIsWarning;
     private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
+
     protected override void OnParametersSet()
     {
         RefreshEvent();
@@ -169,6 +246,21 @@ else
         }
     }
 
+    private async Task EditSponsorLogoSelectedAsync(InputFileChangeEventArgs args)
+    {
+        editLogoError = null;
+
+        try
+        {
+            editSponsorLogoDataUrl = await BrowserFileReader.ToDataUrlAsync(args.File);
+        }
+        catch (IOException)
+        {
+            editSponsorLogoDataUrl = null;
+            editLogoError = "Choose a sponsor logo image that is 1.5 MB or smaller.";
+        }
+    }
+
     private Task AddPrizeAsync()
     {
         Events.AddPrize(ManagerAccess.ManagerKey, new AddPrizeRequest(
@@ -180,6 +272,7 @@ else
         prizeForm = new PrizeSetupForm();
         sponsorLogoDataUrl = null;
         pendingPrizeRemovalId = null;
+        ClearEditingState();
         prizeStatusMessage = "Prize added. Add another prize or continue to the QR code when the lineup is ready.";
         prizeStatusIsWarning = false;
         RefreshEvent();
@@ -187,9 +280,75 @@ else
         return Task.CompletedTask;
     }
 
+    private void BeginEditPrize(Prize prize)
+    {
+        editingPrizeId = prize.Id;
+        pendingPrizeRemovalId = null;
+        prizeEditForm = new PrizeEditForm
+        {
+            Name = prize.Name,
+            SponsorName = prize.SponsorName,
+            SponsorWebsiteUrl = prize.SponsorWebsiteUrl
+        };
+        editSponsorLogoDataUrl = prize.SponsorLogoDataUrl;
+        editLogoError = null;
+        prizeStatusMessage = null;
+    }
+
+    private void CancelEditPrize() => ClearEditingState();
+
+    private Task SavePrizeEditAsync(Guid prizeId)
+    {
+        var updated = Events.UpdatePrize(
+            ManagerAccess.ManagerKey,
+            prizeId,
+            new UpdatePrizeRequest(
+                prizeEditForm.Name,
+                prizeEditForm.SponsorName,
+                editSponsorLogoDataUrl,
+                prizeEditForm.SponsorWebsiteUrl));
+
+        if (updated)
+        {
+            ClearEditingState();
+            prizeStatusMessage = "Prize updated.";
+            prizeStatusIsWarning = false;
+        }
+        else
+        {
+            prizeStatusMessage = "That prize could not be updated because drawing has already started.";
+            prizeStatusIsWarning = true;
+        }
+
+        RefreshEvent();
+        return Task.CompletedTask;
+    }
+
+    private void MovePrize(Guid prizeId, int direction)
+    {
+        var moved = Events.MovePrize(ManagerAccess.ManagerKey, prizeId, direction);
+        if (moved)
+        {
+            pendingPrizeRemovalId = null;
+            ClearEditingState();
+            prizeStatusMessage = direction < 0
+                ? "Prize moved up in the lineup."
+                : "Prize moved down in the lineup.";
+            prizeStatusIsWarning = false;
+        }
+        else
+        {
+            prizeStatusMessage = "That prize could not be moved because drawing has already started or the position is fixed.";
+            prizeStatusIsWarning = true;
+        }
+
+        RefreshEvent();
+    }
+
     private void RequestRemovePrize(Guid prizeId)
     {
         pendingPrizeRemovalId = prizeId;
+        ClearEditingState();
         prizeStatusMessage = null;
     }
 
@@ -209,7 +368,29 @@ else
         RefreshEvent();
     }
 
+    private void ClearEditingState()
+    {
+        editingPrizeId = null;
+        prizeEditForm = new PrizeEditForm();
+        editSponsorLogoDataUrl = null;
+        editLogoError = null;
+    }
+
     private sealed class PrizeSetupForm
+    {
+        [Required]
+        [StringLength(100, MinimumLength = 2)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(100, MinimumLength = 2)]
+        public string SponsorName { get; set; } = string.Empty;
+
+        [Url]
+        public string? SponsorWebsiteUrl { get; set; }
+    }
+
+    private sealed class PrizeEditForm
     {
         [Required]
         [StringLength(100, MinimumLength = 2)]

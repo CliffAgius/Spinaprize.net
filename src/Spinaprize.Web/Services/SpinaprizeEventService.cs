@@ -135,7 +135,7 @@ public sealed class SpinaprizeEventService
         lock (syncRoot)
         {
             var activeEvent = GetActiveEvent(managerKey);
-            if (activeEvent.Winners.Any(winner => winner.Prize.Id == prizeId))
+            if (activeEvent.Winners.Count > 0)
             {
                 return false;
             }
@@ -149,6 +149,84 @@ public sealed class SpinaprizeEventService
         }
 
         return removed;
+    }
+
+    public bool UpdatePrize(string? managerKey, Guid prizeId, UpdatePrizeRequest request)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.SponsorName);
+
+        var updated = false;
+        lock (syncRoot)
+        {
+            var activeEvent = GetActiveEvent(managerKey);
+            if (activeEvent.Winners.Count > 0)
+            {
+                return false;
+            }
+
+            var prizeIndex = activeEvent.Prizes.FindIndex(prize => prize.Id == prizeId);
+            if (prizeIndex < 0)
+            {
+                return false;
+            }
+
+            activeEvent.Prizes[prizeIndex] = new Prize(
+                prizeId,
+                request.Name.Trim(),
+                request.SponsorName.Trim(),
+                string.IsNullOrWhiteSpace(request.SponsorLogoDataUrl) ? null : request.SponsorLogoDataUrl,
+                string.IsNullOrWhiteSpace(request.SponsorWebsiteUrl) ? null : request.SponsorWebsiteUrl.Trim());
+            updated = true;
+        }
+
+        if (updated)
+        {
+            NotifyEventChanged();
+        }
+
+        return updated;
+    }
+
+    public bool MovePrize(string? managerKey, Guid prizeId, int direction)
+    {
+        if (direction is not -1 and not 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(direction), "Direction must be -1 (up) or 1 (down).");
+        }
+
+        var moved = false;
+        lock (syncRoot)
+        {
+            var activeEvent = GetActiveEvent(managerKey);
+            if (activeEvent.Winners.Count > 0)
+            {
+                return false;
+            }
+
+            var currentIndex = activeEvent.Prizes.FindIndex(prize => prize.Id == prizeId);
+            if (currentIndex < 0)
+            {
+                return false;
+            }
+
+            var targetIndex = currentIndex + direction;
+            if (targetIndex < 0 || targetIndex >= activeEvent.Prizes.Count)
+            {
+                return false;
+            }
+
+            (activeEvent.Prizes[currentIndex], activeEvent.Prizes[targetIndex]) =
+                (activeEvent.Prizes[targetIndex], activeEvent.Prizes[currentIndex]);
+            moved = true;
+        }
+
+        if (moved)
+        {
+            NotifyEventChanged();
+        }
+
+        return moved;
     }
 
     public MeetupEvent? SetWheelNameDisplayMode(string? managerKey, WheelNameDisplayMode displayMode)

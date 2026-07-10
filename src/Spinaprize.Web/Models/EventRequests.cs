@@ -12,6 +12,12 @@ public sealed record AddPrizeRequest(
     string? SponsorLogoDataUrl,
     string? SponsorWebsiteUrl);
 
+public sealed record UpdatePrizeRequest(
+    string Name,
+    string SponsorName,
+    string? SponsorLogoDataUrl,
+    string? SponsorWebsiteUrl);
+
 public sealed record RegisterAttendeeRequest(
     string ManualCode,
     string Name,
