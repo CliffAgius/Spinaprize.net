@@ -1,0 +1,36 @@
+.prize-lineup-item {
+    position: relative;
+}
+
+.prize-icon-actions {
+    display: inline-flex;
+    gap: 0.4rem;
+    position: absolute;
+    right: 0.7rem;
+    top: 0.7rem;
+}
+
+.prize-icon-button {
+    align-items: center;
+    background: #ffffff;
+    border: 2px solid #ded5ff;
+    border-radius: 999px;
+    color: #32105f;
+    display: inline-flex;
+    font-size: 1rem;
+    font-weight: 800;
+    height: 2rem;
+    justify-content: center;
+    line-height: 1;
+    min-height: 2rem;
+    min-width: 2rem;
+    padding: 0;
+}
+
+.prize-icon-button:hover,
+.prize-icon-button:focus-visible {
+    background: #f3edff;
+    color: #32105f;
+    outline: 3px solid #ffd700;
+    outline-offset: 2px;
+}

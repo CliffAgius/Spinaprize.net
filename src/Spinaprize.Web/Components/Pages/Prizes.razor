@@ -98,7 +98,7 @@ else
                         var prize = meetupEvent.Prizes[index];
                         var isEditing = editingPrizeId == prize.Id;
 
-                        <li>
+                        <li class="prize-lineup-item">
                             @if (isEditing)
                             {
                                 <EditForm Model="prizeEditForm" OnValidSubmit="() => SavePrizeEditAsync(prize.Id)" FormName="@($"prize-edit-{prize.Id}")">
@@ -147,16 +147,6 @@ else
                             }
                             else
                             {
-                                <strong>@prize.Name</strong>
-                                <span>Sponsored by @prize.SponsorName</span>
-                                @if (!string.IsNullOrWhiteSpace(prize.SponsorWebsiteUrl))
-                                {
-                                    <a href="@prize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@prize.SponsorWebsiteUrl</a>
-                                }
-                            }
-
-                            @if (!isEditing)
-                            {
                                 @if (pendingPrizeRemovalId == prize.Id)
                                 {
                                     <div class="inline-confirmation" role="alert">
@@ -169,18 +159,31 @@ else
                                 }
                                 else
                                 {
-                                    <div class="button-row mt-2">
-                                        <button class="btn btn-secondary" type="button" @onclick="() => BeginEditPrize(prize)" disabled="@meetupEvent.HasStartedDrawing">
-                                            @(meetupEvent.HasStartedDrawing ? "Locked after draw" : "Edit")
+                                    <div class="prize-icon-actions">
+                                        <button class="btn prize-icon-button" type="button" @onclick="() => RequestRemovePrize(prize.Id)" disabled="@meetupEvent.HasStartedDrawing" aria-label="Remove prize" title="Remove prize">
+                                            X
                                         </button>
+                                        <button class="btn prize-icon-button" type="button" @onclick="() => BeginEditPrize(prize)" disabled="@meetupEvent.HasStartedDrawing" aria-label="Edit prize" title="Edit prize">
+                                            &#9998;
+                                        </button>
+                                    </div>
+                                }
+
+                                <strong>@prize.Name</strong>
+                                <span>Sponsored by @prize.SponsorName</span>
+                                @if (!string.IsNullOrWhiteSpace(prize.SponsorWebsiteUrl))
+                                {
+                                    <a href="@prize.SponsorWebsiteUrl" target="_blank" rel="noopener noreferrer">@prize.SponsorWebsiteUrl</a>
+                                }
+
+                                @if (pendingPrizeRemovalId != prize.Id)
+                                {
+                                    <div class="button-row mt-2">
                                         <button class="btn btn-secondary" type="button" @onclick="() => MovePrize(prize.Id, -1)" disabled="@(meetupEvent.HasStartedDrawing || index == 0)">
                                             Move up
                                         </button>
                                         <button class="btn btn-secondary" type="button" @onclick="() => MovePrize(prize.Id, 1)" disabled="@(meetupEvent.HasStartedDrawing || index == meetupEvent.Prizes.Count - 1)">
                                             Move down
-                                        </button>
-                                        <button class="btn btn-secondary" type="button" @onclick="() => RequestRemovePrize(prize.Id)" disabled="@meetupEvent.HasStartedDrawing">
-                                            @(meetupEvent.HasStartedDrawing ? "Locked after draw" : "Remove")
                                         </button>
                                     </div>
                                 }
