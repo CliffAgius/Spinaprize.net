@@ -15,7 +15,6 @@ builder.Services.AddScoped<ManagerAccessState>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-// Trust proxy headers from Cloudflare / Azure front-end
 var forwardedHeadersOptions = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
