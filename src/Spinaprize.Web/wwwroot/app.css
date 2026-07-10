@@ -575,8 +575,20 @@ h1:focus {
     pointer-events: none;
     position: absolute;
     top: -0.85rem;
+    transform-origin: 50% 0%;
     width: 0;
     z-index: 2;
+}
+
+.wheel-pointer.pointer-deflecting {
+    animation: pointer-tick 160ms ease-out forwards;
+}
+
+@keyframes pointer-tick {
+    0%   { transform: rotate(0deg); }
+    30%  { transform: rotate(-44deg); }
+    70%  { transform: rotate(-44deg); }
+    100% { transform: rotate(0deg); }
 }
 
 .display-settings {

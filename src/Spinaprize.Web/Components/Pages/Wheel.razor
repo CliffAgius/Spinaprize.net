@@ -3,6 +3,7 @@
 @inject SpinaprizeEventService Events
 @inject NavigationManager Navigation
 @inject ManagerAccessState ManagerAccess
+@inject IJSRuntime JS
 
 <PageTitle>Draw wheel · Spin A Prize</PageTitle>
 
@@ -86,8 +87,8 @@ else
             <div class="draw-stage presentation-draw-stage">
                 <section class="panel">
                     <div class="wheel-shell">
-                        <span class="wheel-pointer" aria-hidden="true"></span>
-                        <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" style="@WheelStyle" aria-label="@WheelAriaLabel">
+                        <span class="wheel-pointer" @ref="pointerEl" aria-hidden="true"></span>
+                        <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" @ref="wheelEl" style="@WheelStyle" aria-label="@WheelAriaLabel">
                             @foreach (var segment in WheelSegments)
                             {
                                 <span class="wheel-name @(segment.Attendee.Id == selectedAttendeeId ? "selected" : null)" style="@segment.Style" title="@segment.DisplayName" aria-label="@segment.DisplayName">
@@ -146,8 +147,8 @@ else
         <div class="draw-stage">
             <section class="panel">
                 <div class="wheel-shell">
-                    <span class="wheel-pointer" aria-hidden="true"></span>
-                    <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" style="@WheelStyle" aria-label="@WheelAriaLabel">
+                    <span class="wheel-pointer" @ref="pointerEl" aria-hidden="true"></span>
+                    <div class="wheel wheel-mode-@DisplayModeCssClass @(isSpinning ? "spinning" : null)" @ref="wheelEl" style="@WheelStyle" aria-label="@WheelAriaLabel">
                         @foreach (var segment in WheelSegments)
                         {
                             <span class="wheel-name @(segment.Attendee.Id == selectedAttendeeId ? "selected" : null)" style="@segment.Style" title="@segment.DisplayName" aria-label="@segment.DisplayName">
@@ -219,6 +220,8 @@ else
     private bool drawArmed;
     private string? spinError;
     private Guid? selectedAttendeeId;
+    private ElementReference wheelEl;
+    private ElementReference pointerEl;
 
     [SupplyParameterFromQuery(Name = "present")]
     private bool PresentationMode { get; set; }
@@ -331,7 +334,9 @@ else
         drawArmed = false;
         StateHasChanged();
 
+        await JS.InvokeVoidAsync("spinaprize.startPointerTick", wheelEl, pointerEl, attendeesBeforeDraw.Length);
         await Task.Delay(4200);
+        await JS.InvokeVoidAsync("spinaprize.stopPointerTick");
 
         isSpinning = false;
         Navigation.NavigateTo($"manager/winner/{winner.Id}{(PresentationMode ? "?present=true" : string.Empty)}");
