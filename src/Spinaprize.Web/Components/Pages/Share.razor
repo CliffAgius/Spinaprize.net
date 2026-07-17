@@ -48,6 +48,18 @@ else
                 <p class="mb-0">@meetupEvent.Prizes.Count prize(s) ready to draw. This count updates as attendees enter from their phones.</p>
             </div>
 
+            <section class="mt-4">
+                <h3 class="h5">Import attendees from CSV</h3>
+                <p class="form-text mb-2">Upload a CSV with <strong>Name</strong> and <strong>Email</strong> columns, or two columns in that order.</p>
+                <InputFile id="attendee-csv" class="form-control" OnChange="ImportAttendeesCsvAsync" accept=".csv,text/csv" />
+                <div class="form-text">Rows with invalid or duplicate email addresses are skipped. You can still use QR and manual code entry afterwards.</div>
+
+                @if (attendeeImportMessage is not null)
+                {
+                    <div class="alert @(attendeeImportIsWarning ? "alert-warning" : "alert-success") mt-2" role="status">@attendeeImportMessage</div>
+                }
+            </section>
+
             <div class="button-row mt-4">
                 <button class="btn btn-primary" type="button" @onclick="StartPresentation">Present on screen</button>
                 <a class="btn btn-secondary" href="manager/wheel">Open draw wheel</a>
@@ -107,6 +119,8 @@ else
     private string entryLink = string.Empty;
     private string qrSvg = string.Empty;
     private bool presentationMode;
+    private string? attendeeImportMessage;
+    private bool attendeeImportIsWarning;
     private bool HasManagerAccess => ManagerAccess.HasManagerAccess(Events);
 
     private void StartPresentation() => presentationMode = true;
@@ -142,6 +156,53 @@ else
             RefreshEvent();
             StateHasChanged();
         });
+    }
+
+    private async Task ImportAttendeesCsvAsync(InputFileChangeEventArgs args)
+    {
+        attendeeImportMessage = null;
+
+        try
+        {
+            var csvContent = await BrowserFileReader.ToTextAsync(args.File);
+            var result = Events.ImportAttendeesFromCsv(ManagerAccess.ManagerKey, csvContent);
+            attendeeImportMessage = BuildImportMessage(result);
+            attendeeImportIsWarning = result.AddedCount == 0;
+            RefreshEvent();
+        }
+        catch (IOException)
+        {
+            attendeeImportMessage = "Choose a CSV file that is 2 MB or smaller.";
+            attendeeImportIsWarning = true;
+        }
+        catch (ArgumentException)
+        {
+            attendeeImportMessage = "The CSV could not be imported. Use Name and Email columns with one attendee per row.";
+            attendeeImportIsWarning = true;
+        }
+    }
+
+    private static string BuildImportMessage(AttendeeCsvImportResult result)
+    {
+        var summary = $"Added {result.AddedCount} attendee(s).";
+        var skippedParts = new List<string>();
+
+        if (result.DuplicateCount > 0)
+        {
+            skippedParts.Add($"{result.DuplicateCount} duplicate");
+        }
+
+        if (result.InvalidCount > 0)
+        {
+            skippedParts.Add($"{result.InvalidCount} invalid");
+        }
+
+        if (skippedParts.Count == 0)
+        {
+            return summary;
+        }
+
+        return $"{summary} Skipped {string.Join(" and ", skippedParts)} row(s).";
     }
 
     public void Dispose()

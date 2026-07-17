@@ -117,6 +117,46 @@ public sealed class SpinaprizeEventServiceTests
     }
 
     [Fact]
+    public void ImportAttendeesFromCsv_AddsRowsAndSkipsDuplicatesAndInvalidRows()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Existing Person", "existing@example.com", PhotoConsentAccepted: true));
+
+        const string csv = """
+Name,Email
+Ada Lovelace,ada@example.com
+Duplicate Existing,existing@example.com
+Grace Hopper,grace@example.com
+Missing Email,
+""";
+
+        var result = service.ImportAttendeesFromCsv(meetupEvent.ManagerKey, csv);
+        var attendees = service.GetEvent(meetupEvent.ManagerKey)!.Attendees;
+
+        Assert.Equal(2, result.AddedCount);
+        Assert.Equal(1, result.DuplicateCount);
+        Assert.Equal(1, result.InvalidCount);
+        Assert.Contains(attendees, attendee => attendee.Name == "Ada Lovelace" && attendee.EmailAddress == "ada@example.com");
+        Assert.Contains(attendees, attendee => attendee.Name == "Grace Hopper" && attendee.EmailAddress == "grace@example.com");
+    }
+
+    [Fact]
+    public void ImportAttendeesFromCsv_SupportsTwoColumnRowsWithoutHeader()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        const string csv = """
+Ada Lovelace,ada@example.com
+Grace Hopper,grace@example.com
+""";
+
+        var result = service.ImportAttendeesFromCsv(meetupEvent.ManagerKey, csv);
+
+        Assert.Equal(2, result.AddedCount);
+        Assert.Equal(0, result.DuplicateCount);
+        Assert.Equal(0, result.InvalidCount);
+    }
+
+    [Fact]
     public void DrawNextWinner_DrawsNextPrizeForEligibleAttendee()
     {
         var service = CreateReadyService(out var meetupEvent);
@@ -162,6 +202,34 @@ public sealed class SpinaprizeEventServiceTests
         Assert.NotNull(secondWinner);
         Assert.Equal(firstWinner.Attendee.Id, secondWinner.Attendee.Id);
         Assert.Equal(["Sticker pack", "Book"], service.GetEvent(meetupEvent.ManagerKey)!.Winners.Select(winner => winner.Prize.Name));
+    }
+
+    [Fact]
+    public void MarkWinnerNotPresent_RemovesWinnerAndAttendeeAndReturnsPrizeToWheel()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Grace Hopper", "grace@example.com", true));
+        var winner = service.DrawNextWinner(meetupEvent.ManagerKey)!;
+
+        var marked = service.MarkWinnerNotPresent(meetupEvent.ManagerKey, winner.Id);
+        var updatedEvent = service.GetEvent(meetupEvent.ManagerKey)!;
+
+        Assert.True(marked);
+        Assert.DoesNotContain(updatedEvent.Attendees, attendee => attendee.Id == winner.Attendee.Id);
+        Assert.DoesNotContain(updatedEvent.Winners, draw => draw.Id == winner.Id);
+        Assert.Equal("Sticker pack", updatedEvent.NextPrize!.Name);
+    }
+
+    [Fact]
+    public void MarkWinnerNotPresent_ReturnsFalseWhenWinnerNotFound()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+
+        var marked = service.MarkWinnerNotPresent(meetupEvent.ManagerKey, Guid.NewGuid());
+
+        Assert.False(marked);
+        Assert.Empty(service.GetEvent(meetupEvent.ManagerKey)!.Winners);
     }
 
     [Fact]

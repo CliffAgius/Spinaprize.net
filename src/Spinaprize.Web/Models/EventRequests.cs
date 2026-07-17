@@ -40,3 +40,8 @@ public sealed record AttendeeRegistrationResult(
 {
     public bool Succeeded => Status is RegistrationStatus.Registered or RegistrationStatus.AlreadyRegistered;
 }
+
+public sealed record AttendeeCsvImportResult(
+    int AddedCount,
+    int DuplicateCount,
+    int InvalidCount);

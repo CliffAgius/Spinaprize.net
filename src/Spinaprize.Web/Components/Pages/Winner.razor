@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @inject SpinaprizeEventService Events
 @inject ManagerAccessState ManagerAccess
+@inject NavigationManager Navigation
 
 <PageTitle>Winner · Spin A Prize</PageTitle>
 
@@ -48,6 +49,9 @@ else
                 <a class="btn btn-primary" href="manager/wheel">Draw next prize</a>
                 <a class="btn btn-secondary" href="manager/report">Manager report</a>
             }
+            <button class="btn btn-danger" type="button" @onclick="HandleWinnerNotPresent">
+                Winner not present · redraw this prize
+            </button>
         </div>
     </section>
 }
@@ -66,4 +70,19 @@ else
         meetupEvent = Events.GetEventForWinner(WinnerId);
     }
 
+    private void HandleWinnerNotPresent()
+    {
+        if (winner is null)
+        {
+            return;
+        }
+
+        var removed = Events.MarkWinnerNotPresent(ManagerAccess.ManagerKey, winner.Id);
+        if (!removed)
+        {
+            return;
+        }
+
+        Navigation.NavigateTo("manager/wheel");
+    }
 }
