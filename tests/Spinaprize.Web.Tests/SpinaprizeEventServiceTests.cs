@@ -117,6 +117,46 @@ public sealed class SpinaprizeEventServiceTests
     }
 
     [Fact]
+    public void ImportAttendeesFromCsv_AddsRowsAndSkipsDuplicatesAndInvalidRows()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Existing Person", "existing@example.com", PhotoConsentAccepted: true));
+
+        const string csv = """
+Name,Email
+Ada Lovelace,ada@example.com
+Duplicate Existing,existing@example.com
+Grace Hopper,grace@example.com
+Missing Email,
+""";
+
+        var result = service.ImportAttendeesFromCsv(meetupEvent.ManagerKey, csv);
+        var attendees = service.GetEvent(meetupEvent.ManagerKey)!.Attendees;
+
+        Assert.Equal(2, result.AddedCount);
+        Assert.Equal(1, result.DuplicateCount);
+        Assert.Equal(1, result.InvalidCount);
+        Assert.Contains(attendees, attendee => attendee.Name == "Ada Lovelace" && attendee.EmailAddress == "ada@example.com");
+        Assert.Contains(attendees, attendee => attendee.Name == "Grace Hopper" && attendee.EmailAddress == "grace@example.com");
+    }
+
+    [Fact]
+    public void ImportAttendeesFromCsv_SupportsTwoColumnRowsWithoutHeader()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        const string csv = """
+Ada Lovelace,ada@example.com
+Grace Hopper,grace@example.com
+""";
+
+        var result = service.ImportAttendeesFromCsv(meetupEvent.ManagerKey, csv);
+
+        Assert.Equal(2, result.AddedCount);
+        Assert.Equal(0, result.DuplicateCount);
+        Assert.Equal(0, result.InvalidCount);
+    }
+
+    [Fact]
     public void DrawNextWinner_DrawsNextPrizeForEligibleAttendee()
     {
         var service = CreateReadyService(out var meetupEvent);

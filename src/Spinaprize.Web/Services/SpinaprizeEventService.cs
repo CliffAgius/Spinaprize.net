@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using Spinaprize.Web.Models;
 
 namespace Spinaprize.Web.Services;
@@ -376,6 +377,80 @@ public sealed class SpinaprizeEventService
         return result;
     }
 
+    public AttendeeCsvImportResult ImportAttendeesFromCsv(string? managerKey, string csvContent)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(csvContent);
+
+        var addedCount = 0;
+        var duplicateCount = 0;
+        var invalidCount = 0;
+
+        lock (syncRoot)
+        {
+            var activeEvent = GetActiveEvent(managerKey);
+            var knownEmails = new HashSet<string>(
+                activeEvent.Attendees.Select(attendee => attendee.EmailAddress),
+                StringComparer.OrdinalIgnoreCase);
+
+            var rows = ParseCsvRows(csvContent).ToArray();
+            if (rows.Length == 0)
+            {
+                throw new ArgumentException("CSV file did not contain any rows.", nameof(csvContent));
+            }
+
+            var startIndex = 0;
+            if (TryGetHeaderIndexes(rows[0], out var headerNameIndex, out var headerEmailIndex))
+            {
+                startIndex = 1;
+
+                for (var rowIndex = startIndex; rowIndex < rows.Length; rowIndex++)
+                {
+                    if (!TryBuildAttendee(rows[rowIndex], headerNameIndex, headerEmailIndex, out var name, out var emailAddress))
+                    {
+                        invalidCount++;
+                        continue;
+                    }
+
+                    if (!knownEmails.Add(emailAddress))
+                    {
+                        duplicateCount++;
+                        continue;
+                    }
+
+                    activeEvent.Attendees.Add(new Attendee(Guid.NewGuid(), name, emailAddress, DateTimeOffset.UtcNow, PhotoConsentAccepted: false));
+                    addedCount++;
+                }
+            }
+            else
+            {
+                for (var rowIndex = 0; rowIndex < rows.Length; rowIndex++)
+                {
+                    if (!TryBuildAttendee(rows[rowIndex], 0, 1, out var name, out var emailAddress))
+                    {
+                        invalidCount++;
+                        continue;
+                    }
+
+                    if (!knownEmails.Add(emailAddress))
+                    {
+                        duplicateCount++;
+                        continue;
+                    }
+
+                    activeEvent.Attendees.Add(new Attendee(Guid.NewGuid(), name, emailAddress, DateTimeOffset.UtcNow, PhotoConsentAccepted: false));
+                    addedCount++;
+                }
+            }
+        }
+
+        if (addedCount > 0)
+        {
+            NotifyEventChanged();
+        }
+
+        return new AttendeeCsvImportResult(addedCount, duplicateCount, invalidCount);
+    }
+
     public PrizeWinner? DrawNextWinner(string? managerKey)
     {
         PrizeWinner? winner;
@@ -457,6 +532,124 @@ public sealed class SpinaprizeEventService
 
     private static string NormalizeEventName(string name) =>
         string.Concat(name.Where(c => !char.IsWhiteSpace(c)));
+
+    private static IEnumerable<string[]> ParseCsvRows(string csvContent)
+    {
+        using var reader = new StringReader(csvContent);
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            if (TryParseCsvLine(line, out var columns))
+            {
+                yield return columns;
+            }
+            else
+            {
+                yield return [];
+            }
+        }
+    }
+
+    private static bool TryGetHeaderIndexes(string[] row, out int nameIndex, out int emailIndex)
+    {
+        nameIndex = -1;
+        emailIndex = -1;
+
+        for (var index = 0; index < row.Length; index++)
+        {
+            var normalized = row[index].Trim().Replace(" ", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+            if (normalized is "name" or "fullname" or "attendee")
+            {
+                nameIndex = index;
+            }
+            else if (normalized is "email" or "emailaddress" or "emailaddr")
+            {
+                emailIndex = index;
+            }
+        }
+
+        return nameIndex >= 0 && emailIndex >= 0;
+    }
+
+    private static bool TryBuildAttendee(string[] row, int nameIndex, int emailIndex, out string name, out string emailAddress)
+    {
+        name = string.Empty;
+        emailAddress = string.Empty;
+
+        if (row.Length <= Math.Max(nameIndex, emailIndex))
+        {
+            return false;
+        }
+
+        name = row[nameIndex].Trim();
+        emailAddress = row[emailIndex].Trim();
+        return !string.IsNullOrWhiteSpace(name)
+            && !string.IsNullOrWhiteSpace(emailAddress)
+            && IsLikelyEmailAddress(emailAddress);
+    }
+
+    private static bool IsLikelyEmailAddress(string emailAddress)
+    {
+        var atIndex = emailAddress.IndexOf('@');
+        if (atIndex <= 0 || atIndex == emailAddress.Length - 1)
+        {
+            return false;
+        }
+
+        var dotAfterAt = emailAddress.IndexOf('.', atIndex + 2);
+        return dotAfterAt > atIndex + 1 && dotAfterAt < emailAddress.Length - 1;
+    }
+
+    private static bool TryParseCsvLine(string line, out string[] columns)
+    {
+        columns = [];
+        var values = new List<string>();
+        var current = new StringBuilder();
+        var inQuotes = false;
+
+        for (var index = 0; index < line.Length; index++)
+        {
+            var character = line[index];
+
+            if (character == '"')
+            {
+                if (inQuotes && index + 1 < line.Length && line[index + 1] == '"')
+                {
+                    current.Append('"');
+                    index++;
+                }
+                else
+                {
+                    inQuotes = !inQuotes;
+                }
+
+                continue;
+            }
+
+            if (character == ',' && !inQuotes)
+            {
+                values.Add(current.ToString());
+                current.Clear();
+                continue;
+            }
+
+            current.Append(character);
+        }
+
+        if (inQuotes)
+        {
+            return false;
+        }
+
+        values.Add(current.ToString());
+        columns = values.ToArray();
+        return true;
+    }
 
     private static string? NormalizeSponsorWebsiteUrl(string? sponsorWebsiteUrl)
     {
