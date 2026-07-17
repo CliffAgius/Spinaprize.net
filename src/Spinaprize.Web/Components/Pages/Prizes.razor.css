@@ -21,6 +21,33 @@
     user-select: none;
 }
 
+.prize-drag-handle-button {
+    align-items: center;
+    background: #ffffff;
+    border: 2px solid #ded5ff;
+    border-radius: 999px;
+    color: #32105f;
+    display: inline-flex;
+    height: 2rem;
+    justify-content: center;
+    line-height: 1;
+    min-height: 2rem;
+    min-width: 2.6rem;
+    padding: 0;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-drag: element;
+    -webkit-user-select: none;
+}
+
+.prize-drag-handle-button:hover,
+.prize-drag-handle-button:focus-visible {
+    background: #f3edff;
+    color: #32105f;
+    outline: 3px solid #ffd700;
+    outline-offset: 2px;
+}
+
 .prize-icon-actions {
     display: inline-flex;
     gap: 0.4rem;
@@ -54,10 +81,10 @@
     outline-offset: 2px;
 }
 
-.prize-lineup-item[draggable="true"] {
+.prize-drag-handle-button[draggable="true"] {
     cursor: grab;
 }
 
-.prize-lineup-item[draggable="true"]:active {
+.prize-drag-handle-button[draggable="true"]:active {
     cursor: grabbing;
 }

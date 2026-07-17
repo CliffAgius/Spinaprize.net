@@ -241,6 +241,44 @@ public sealed class SpinaprizeEventServiceTests
     }
 
     [Fact]
+    public void MovePrizeToIndex_ReordersPrizeLineupBeforeDrawStarts()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        var firstPrizeId = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[0].Id;
+
+        var moved = service.MovePrizeToIndex(meetupEvent.ManagerKey, firstPrizeId, 1);
+
+        Assert.True(moved);
+        Assert.Equal(["Book", "Sticker pack"], service.GetEvent(meetupEvent.ManagerKey)!.Prizes.Select(prize => prize.Name));
+    }
+
+    [Fact]
+    public void MovePrizeToIndex_ReturnsFalseForOutOfRangeTarget()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        var firstPrizeId = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[0].Id;
+
+        var moved = service.MovePrizeToIndex(meetupEvent.ManagerKey, firstPrizeId, 3);
+
+        Assert.False(moved);
+        Assert.Equal(["Sticker pack", "Book"], service.GetEvent(meetupEvent.ManagerKey)!.Prizes.Select(prize => prize.Name));
+    }
+
+    [Fact]
+    public void MovePrizeToIndex_ReturnsFalseAfterDrawStarts()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
+        _ = service.DrawNextWinner(meetupEvent.ManagerKey);
+        var firstPrizeId = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[0].Id;
+
+        var moved = service.MovePrizeToIndex(meetupEvent.ManagerKey, firstPrizeId, 1);
+
+        Assert.False(moved);
+        Assert.Equal(["Sticker pack", "Book"], service.GetEvent(meetupEvent.ManagerKey)!.Prizes.Select(prize => prize.Name));
+    }
+
+    [Fact]
     public void RemovePrize_ReturnsFalseAfterDrawStarts()
     {
         var service = CreateReadyService(out var meetupEvent);

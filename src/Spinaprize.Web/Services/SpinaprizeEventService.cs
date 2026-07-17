@@ -229,6 +229,42 @@ public sealed class SpinaprizeEventService
         return moved;
     }
 
+    public bool MovePrizeToIndex(string? managerKey, Guid prizeId, int targetIndex)
+    {
+        var moved = false;
+        lock (syncRoot)
+        {
+            var activeEvent = GetActiveEvent(managerKey);
+            if (activeEvent.Winners.Count > 0)
+            {
+                return false;
+            }
+
+            if (targetIndex < 0 || targetIndex >= activeEvent.Prizes.Count)
+            {
+                return false;
+            }
+
+            var currentIndex = activeEvent.Prizes.FindIndex(prize => prize.Id == prizeId);
+            if (currentIndex < 0 || currentIndex == targetIndex)
+            {
+                return false;
+            }
+
+            var prize = activeEvent.Prizes[currentIndex];
+            activeEvent.Prizes.RemoveAt(currentIndex);
+            activeEvent.Prizes.Insert(targetIndex, prize);
+            moved = true;
+        }
+
+        if (moved)
+        {
+            NotifyEventChanged();
+        }
+
+        return moved;
+    }
+
     public MeetupEvent? SetWheelNameDisplayMode(string? managerKey, WheelNameDisplayMode displayMode)
     {
         MeetupEvent? snapshot;
