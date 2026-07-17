@@ -205,6 +205,34 @@ Grace Hopper,grace@example.com
     }
 
     [Fact]
+    public void MarkWinnerNotPresent_RemovesWinnerAndAttendeeAndReturnsPrizeToWheel()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Ada Lovelace", "ada@example.com", true));
+        service.RegisterAttendee(new RegisterAttendeeRequest(meetupEvent.ManualCode, "Grace Hopper", "grace@example.com", true));
+        var winner = service.DrawNextWinner(meetupEvent.ManagerKey)!;
+
+        var marked = service.MarkWinnerNotPresent(meetupEvent.ManagerKey, winner.Id);
+        var updatedEvent = service.GetEvent(meetupEvent.ManagerKey)!;
+
+        Assert.True(marked);
+        Assert.DoesNotContain(updatedEvent.Attendees, attendee => attendee.Id == winner.Attendee.Id);
+        Assert.DoesNotContain(updatedEvent.Winners, draw => draw.Id == winner.Id);
+        Assert.Equal("Sticker pack", updatedEvent.NextPrize!.Name);
+    }
+
+    [Fact]
+    public void MarkWinnerNotPresent_ReturnsFalseWhenWinnerNotFound()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+
+        var marked = service.MarkWinnerNotPresent(meetupEvent.ManagerKey, Guid.NewGuid());
+
+        Assert.False(marked);
+        Assert.Empty(service.GetEvent(meetupEvent.ManagerKey)!.Winners);
+    }
+
+    [Fact]
     public void UpdatePrize_UpdatesPrizeDetailsBeforeDrawStarts()
     {
         var service = CreateReadyService(out var meetupEvent);

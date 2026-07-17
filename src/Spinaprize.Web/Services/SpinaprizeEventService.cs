@@ -485,6 +485,31 @@ public sealed class SpinaprizeEventService
         }
     }
 
+    public bool MarkWinnerNotPresent(string? managerKey, Guid winnerId)
+    {
+        var removed = false;
+        lock (syncRoot)
+        {
+            var activeEvent = GetActiveEvent(managerKey);
+            var winner = activeEvent.Winners.FirstOrDefault(w => w.Id == winnerId);
+            if (winner is null)
+            {
+                return false;
+            }
+
+            var removedWinner = activeEvent.Winners.RemoveAll(w => w.Id == winnerId) > 0;
+            var removedAttendee = activeEvent.Attendees.RemoveAll(attendee => attendee.Id == winner.Attendee.Id) > 0;
+            removed = removedWinner || removedAttendee;
+        }
+
+        if (removed)
+        {
+            NotifyEventChanged();
+        }
+
+        return removed;
+    }
+
     public void CloseEvent(string? managerKey)
     {
         if (string.IsNullOrWhiteSpace(managerKey))
