@@ -217,7 +217,6 @@ else
 
     private MeetupEvent? meetupEvent;
     private bool isSpinning;
-    private bool drawArmed;
     private string? spinError;
     private Guid? selectedAttendeeId;
     private ElementReference wheelEl;
@@ -307,7 +306,6 @@ else
             spinError = meetupEvent?.AllowRepeatWinners == true
                 ? "The wheel needs at least one attendee."
                 : "The wheel needs at least one attendee who has not already won.";
-            drawArmed = false;
             return;
         }
 
@@ -319,7 +317,6 @@ else
             spinError = meetupEvent?.AllowRepeatWinners == true
                 ? "The wheel needs at least one remaining prize and one attendee."
                 : "The wheel needs at least one remaining prize and one attendee who has not already won.";
-            drawArmed = false;
             meetupEvent = Events.GetEvent(ManagerAccess.ManagerKey);
             return;
         }
@@ -331,7 +328,6 @@ else
         selectedAttendeeId = winner.Attendee.Id;
         spinRotationDeg = (360d * 7d) + (360d - winnerCenter);
         isSpinning = true;
-        drawArmed = false;
         StateHasChanged();
 
         await JS.InvokeVoidAsync("spinaprize.startPointerTick", wheelEl, pointerEl, attendeesBeforeDraw.Length);
@@ -396,17 +392,6 @@ else
 
     private static string CssNumber(double value) =>
         value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-
-    private void ArmDraw()
-    {
-        drawArmed = true;
-        spinError = null;
-    }
-
-    private void CancelDraw()
-    {
-        drawArmed = false;
-    }
 
     private sealed record WheelSegment(Attendee Attendee, string DisplayName, string WheelLabel, string Style);
 }
