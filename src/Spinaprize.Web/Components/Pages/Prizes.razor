@@ -56,7 +56,7 @@ else
 
                 <div>
                     <label class="form-label" for="sponsor-website">Sponsor website</label>
-                    <InputText id="sponsor-website" class="form-control" @bind-Value="prizeForm.SponsorWebsiteUrl" placeholder="https://example.com" />
+                    <InputText id="sponsor-website" class="form-control" @bind-Value="prizeForm.SponsorWebsiteUrl" placeholder="example.com" />
                     <ValidationMessage For="() => prizeForm.SponsorWebsiteUrl" />
                 </div>
             </div>
@@ -288,11 +288,20 @@ else
 
     private Task AddPrizeAsync()
     {
-        Events.AddPrize(ManagerAccess.ManagerKey, new AddPrizeRequest(
-            prizeForm.Name,
-            prizeForm.SponsorName,
-            sponsorLogoDataUrl,
-            prizeForm.SponsorWebsiteUrl));
+        try
+        {
+            Events.AddPrize(ManagerAccess.ManagerKey, new AddPrizeRequest(
+                prizeForm.Name,
+                prizeForm.SponsorName,
+                sponsorLogoDataUrl,
+                prizeForm.SponsorWebsiteUrl));
+        }
+        catch (ArgumentException)
+        {
+            prizeStatusMessage = "Enter a valid sponsor website (for example, contoso.com).";
+            prizeStatusIsWarning = true;
+            return Task.CompletedTask;
+        }
 
         prizeForm = new PrizeSetupForm();
         sponsorLogoDataUrl = null;
@@ -324,14 +333,24 @@ else
 
     private Task SavePrizeEditAsync(Guid prizeId)
     {
-        var updated = Events.UpdatePrize(
-            ManagerAccess.ManagerKey,
-            prizeId,
-            new UpdatePrizeRequest(
-                prizeEditForm.Name,
-                prizeEditForm.SponsorName,
-                editSponsorLogoDataUrl,
-                prizeEditForm.SponsorWebsiteUrl));
+        bool updated;
+        try
+        {
+            updated = Events.UpdatePrize(
+                ManagerAccess.ManagerKey,
+                prizeId,
+                new UpdatePrizeRequest(
+                    prizeEditForm.Name,
+                    prizeEditForm.SponsorName,
+                    editSponsorLogoDataUrl,
+                    prizeEditForm.SponsorWebsiteUrl));
+        }
+        catch (ArgumentException)
+        {
+            prizeStatusMessage = "Enter a valid sponsor website (for example, contoso.com).";
+            prizeStatusIsWarning = true;
+            return Task.CompletedTask;
+        }
 
         if (updated)
         {
@@ -470,7 +489,6 @@ else
         [StringLength(100, MinimumLength = 2)]
         public string SponsorName { get; set; } = string.Empty;
 
-        [Url]
         public string? SponsorWebsiteUrl { get; set; }
     }
 
@@ -484,7 +502,6 @@ else
         [StringLength(100, MinimumLength = 2)]
         public string SponsorName { get; set; } = string.Empty;
 
-        [Url]
         public string? SponsorWebsiteUrl { get; set; }
     }
 }

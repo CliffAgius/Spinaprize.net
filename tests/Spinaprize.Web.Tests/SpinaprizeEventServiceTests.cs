@@ -184,6 +184,45 @@ public sealed class SpinaprizeEventServiceTests
     }
 
     [Fact]
+    public void AddPrize_NormalizesSponsorWebsiteWithoutScheme()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+
+        service.AddPrize(meetupEvent.ManagerKey, new AddPrizeRequest("Headphones", "Northwind", null, "northwind.example/deals"));
+
+        var addedPrize = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[^1];
+        Assert.Equal("https://northwind.example/deals", addedPrize.SponsorWebsiteUrl);
+    }
+
+    [Fact]
+    public void UpdatePrize_NormalizesSponsorWebsiteWithoutScheme()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+        var originalPrize = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[0];
+
+        var updated = service.UpdatePrize(
+            meetupEvent.ManagerKey,
+            originalPrize.Id,
+            new UpdatePrizeRequest("Laptop", "Northwind", null, "northwind.example"));
+
+        var updatedPrize = service.GetEvent(meetupEvent.ManagerKey)!.Prizes[0];
+        Assert.True(updated);
+        Assert.Equal("https://northwind.example", updatedPrize.SponsorWebsiteUrl);
+    }
+
+    [Fact]
+    public void AddPrize_ThrowsForInvalidSponsorWebsite()
+    {
+        var service = CreateReadyService(out var meetupEvent);
+
+        var action = () => service.AddPrize(
+            meetupEvent.ManagerKey,
+            new AddPrizeRequest("Headphones", "Northwind", null, "not a website"));
+
+        Assert.Throws<ArgumentException>(action);
+    }
+
+    [Fact]
     public void UpdatePrize_ReturnsFalseAfterDrawStarts()
     {
         var service = CreateReadyService(out var meetupEvent);
