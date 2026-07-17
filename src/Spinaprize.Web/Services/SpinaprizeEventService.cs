@@ -120,7 +120,7 @@ public sealed class SpinaprizeEventService
                 request.Name.Trim(),
                 request.SponsorName.Trim(),
                 string.IsNullOrWhiteSpace(request.SponsorLogoDataUrl) ? null : request.SponsorLogoDataUrl,
-                string.IsNullOrWhiteSpace(request.SponsorWebsiteUrl) ? null : request.SponsorWebsiteUrl.Trim());
+                NormalizeSponsorWebsiteUrl(request.SponsorWebsiteUrl));
 
             activeEvent.Prizes.Add(prize);
         }
@@ -176,7 +176,7 @@ public sealed class SpinaprizeEventService
                 request.Name.Trim(),
                 request.SponsorName.Trim(),
                 string.IsNullOrWhiteSpace(request.SponsorLogoDataUrl) ? null : request.SponsorLogoDataUrl,
-                string.IsNullOrWhiteSpace(request.SponsorWebsiteUrl) ? null : request.SponsorWebsiteUrl.Trim());
+                NormalizeSponsorWebsiteUrl(request.SponsorWebsiteUrl));
             updated = true;
         }
 
@@ -457,6 +457,33 @@ public sealed class SpinaprizeEventService
 
     private static string NormalizeEventName(string name) =>
         string.Concat(name.Where(c => !char.IsWhiteSpace(c)));
+
+    private static string? NormalizeSponsorWebsiteUrl(string? sponsorWebsiteUrl)
+    {
+        if (string.IsNullOrWhiteSpace(sponsorWebsiteUrl))
+        {
+            return null;
+        }
+
+        var candidateUrl = sponsorWebsiteUrl.Trim();
+        if (!candidateUrl.Contains("://", StringComparison.Ordinal))
+        {
+            candidateUrl = $"https://{candidateUrl}";
+        }
+
+        var isValidHttpUrl = Uri.TryCreate(candidateUrl, UriKind.Absolute, out var parsedUri)
+            && parsedUri is not null
+            && (string.Equals(parsedUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(parsedUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            && !string.IsNullOrWhiteSpace(parsedUri.Host);
+
+        if (!isValidHttpUrl)
+        {
+            throw new ArgumentException("Sponsor website URL must be a valid web address.", nameof(sponsorWebsiteUrl));
+        }
+
+        return candidateUrl;
+    }
 
     private void NotifyEventChanged() =>
         EventChanged?.Invoke(this, EventArgs.Empty);
